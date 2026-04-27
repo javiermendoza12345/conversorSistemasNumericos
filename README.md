@@ -1,4 +1,5 @@
 
+
 # Conversor de Sistemas Numéricos
 
 Proyecto Java (Swing) para convertir números entre bases, mostrar la traza paso a paso y realizar operaciones entre números en distintas bases (soporta parte fraccionaria).
@@ -53,4 +54,7 @@ Personalización y mejoras futuras
 
 Licencia
 Este proyecto es un ejemplo educativo; si deseas reutilizarlo, puedes hacerlo modificando según tus necesidades.
+
+=======
+# conversorSistemasNumericos
 
