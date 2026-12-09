@@ -1,0 +1,181 @@
+package com.example.conversor.ui.trace;
+
+import com.example.conversor.i18n.Messages;
+import com.example.conversor.ui.components.Card;
+import com.example.conversor.ui.components.FlatButton;
+import com.example.conversor.ui.components.LineRoleBorder;
+import com.example.conversor.ui.components.ThemedScrollBarUI;
+import com.example.conversor.ui.icons.StepIcon;
+import com.example.conversor.ui.support.Fonts;
+import com.example.conversor.ui.support.Texts;
+
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.Timer;
+import javax.swing.border.EmptyBorder;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.Insets;
+
+import static com.example.conversor.ui.components.Widgets.*;
+import static com.example.conversor.ui.support.Palette.*;
+import static com.example.conversor.ui.support.Themes.bg;
+import static com.example.conversor.ui.support.Themes.fg;
+import static com.example.conversor.ui.support.Themes.styleText;
+
+/**
+ * Card with the trace viewer: copy/clear buttons, step-through controls and the color legend.
+ */
+public class TracePanel extends Card {
+    private final TracePane traceArea = new TracePane();
+
+    private final FlatButton firstBtn = iconButton(new StepIcon(StepIcon.Kind.FIRST), "tip.first");
+    private final FlatButton prevBtn = iconButton(new StepIcon(StepIcon.Kind.PREV), "tip.prev");
+    private final StepIcon playIcon = new StepIcon(StepIcon.Kind.PLAY);
+    private final FlatButton playBtn = iconButton(playIcon, "tip.play");
+    private final FlatButton nextBtn = iconButton(new StepIcon(StepIcon.Kind.NEXT), "tip.next");
+    private final FlatButton allBtn = FlatButton.secondary();
+    private final JLabel stepLabel = fg(new JLabel(), () -> MUTED);
+    private final Timer playTimer = new Timer(900, null);
+
+    public TracePanel() {
+        super(() -> CARD, () -> BORDER, 16);
+        setLayout(new BorderLayout());
+        setBorder(new EmptyBorder(18, 20, 20, 20));
+
+        traceArea.setFont(Fonts.code(Font.PLAIN, 14));
+        fg(traceArea, () -> TEXT);
+        bg(traceArea, () -> TRACE_BG);
+        styleText(traceArea);
+        traceArea.setMargin(new Insets(14, 16, 14, 16));
+        JScrollPane traceScroll = bg(new JScrollPane(traceArea), () -> TRACE_BG);
+        traceScroll.setBorder(new LineRoleBorder());
+        bg(traceScroll.getViewport(), () -> TRACE_BG);
+        traceScroll.getVerticalScrollBar().setUI(new ThemedScrollBarUI(null));
+        traceScroll.getHorizontalScrollBar().setUI(new ThemedScrollBarUI(null));
+
+        add(buildHeader(), BorderLayout.NORTH);
+        add(traceScroll, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setOpaque(false);
+        footer.add(buildStepBar(), BorderLayout.NORTH);
+        footer.add(buildLegend(), BorderLayout.SOUTH);
+        add(footer, BorderLayout.SOUTH);
+    }
+
+    /** Shows a new trace (or an error message) in full. */
+    public void show(String text, boolean error) { traceArea.show(text, error); }
+
+    private JComponent buildHeader() {
+        FlatButton copyTraceBtn = FlatButton.secondary();
+        Texts.bind(copyTraceBtn, "button.copy");
+        FlatButton clearTraceBtn = FlatButton.secondary();
+        Texts.bind(clearTraceBtn, "button.clear");
+        copyTraceBtn.addActionListener(e -> copyToClipboard(traceArea.fullText()));
+        clearTraceBtn.addActionListener(e -> traceArea.clear());
+
+        JPanel traceHeader = new JPanel(new BorderLayout());
+        traceHeader.setOpaque(false);
+        JPanel traceTitles = new JPanel(new GridLayout(2, 1, 0, 2));
+        traceTitles.setOpaque(false);
+        traceTitles.add(heading("trace.title"));
+        traceTitles.add(hint("trace.subtitle"));
+        JPanel traceButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        traceButtons.setOpaque(false);
+        traceButtons.add(copyTraceBtn);
+        traceButtons.add(clearTraceBtn);
+        traceHeader.add(traceTitles, BorderLayout.CENTER);
+        traceHeader.add(traceButtons, BorderLayout.EAST);
+        traceHeader.setBorder(new EmptyBorder(0, 0, 14, 0));
+        return traceHeader;
+    }
+
+    // Color legend for the trace highlighting
+    private JComponent buildLegend() {
+        JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        legend.setOpaque(false);
+        legend.setBorder(new EmptyBorder(10, 0, 0, 0));
+        legend.add(legendItem("legend.section", () -> ACCENT_TEXT));
+        legend.add(legendItem("legend.digit", () -> DIGIT));
+        legend.add(legendItem("legend.result", () -> SUCCESS));
+        legend.add(hint("legend.click"));
+        return legend;
+    }
+
+    // Step-through controls: reveal the trace one line at a time
+    private JComponent buildStepBar() {
+        Texts.bind(allBtn, "button.showAll");
+        Texts.bindTip(allBtn, "tip.showAll");
+        stepLabel.setFont(Fonts.ui(Font.PLAIN, 12));
+        // Counter text depends on the language, so refresh it when the language changes
+        Texts.bindRefresh(stepLabel, this::updateStepBar);
+        traceArea.setOnStepChange(this::updateStepBar);
+
+        playTimer.addActionListener(e -> {
+            traceArea.next();
+            if (traceArea.atEnd()) playTimer.stop();
+            updateStepBar();
+        });
+        playBtn.addActionListener(e -> {
+            if (playTimer.isRunning()) {
+                playTimer.stop();
+            } else {
+                if (!traceArea.isStepping() || traceArea.atEnd()) traceArea.first();
+                if (!traceArea.atEnd()) playTimer.start();
+            }
+            updateStepBar();
+        });
+        firstBtn.addActionListener(e -> { playTimer.stop(); traceArea.first(); });
+        prevBtn.addActionListener(e -> { playTimer.stop(); traceArea.prev(); });
+        nextBtn.addActionListener(e -> { playTimer.stop(); traceArea.next(); });
+        allBtn.addActionListener(e -> { playTimer.stop(); traceArea.showAll(); });
+
+        // Keyboard shortcuts while the trace has focus
+        bindKey(traceArea, "LEFT", prevBtn::doClick);
+        bindKey(traceArea, "RIGHT", nextBtn::doClick);
+        bindKey(traceArea, "HOME", firstBtn::doClick);
+        bindKey(traceArea, "END", allBtn::doClick);
+        bindKey(traceArea, "SPACE", playBtn::doClick);
+
+        JPanel stepButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        stepButtons.setOpaque(false);
+        stepButtons.add(firstBtn);
+        stepButtons.add(prevBtn);
+        stepButtons.add(playBtn);
+        stepButtons.add(nextBtn);
+        stepButtons.add(allBtn);
+        JPanel stepBar = new JPanel(new BorderLayout(12, 0));
+        stepBar.setOpaque(false);
+        stepBar.setBorder(new EmptyBorder(12, 0, 0, 0));
+        stepBar.add(stepButtons, BorderLayout.WEST);
+        stepBar.add(stepLabel, BorderLayout.CENTER);
+        updateStepBar();
+        return stepBar;
+    }
+
+    private void updateStepBar() {
+        int n = traceArea.stepCount();
+        boolean stepping = traceArea.isStepping();
+        // A new trace or "show all" ends playback
+        if (!stepping) playTimer.stop();
+        firstBtn.setEnabled(n > 0 && !(stepping && traceArea.currentStep() == 0));
+        prevBtn.setEnabled(stepping && traceArea.currentStep() > 0);
+        nextBtn.setEnabled(n > 0 && !traceArea.atEnd());
+        playBtn.setEnabled(n > 0);
+        allBtn.setEnabled(stepping);
+        boolean playing = playTimer.isRunning();
+        String playTip = playing ? "tip.pause" : "tip.play";
+        playIcon.setKind(playing ? StepIcon.Kind.PAUSE : StepIcon.Kind.PLAY);
+        Texts.bindTip(playBtn, playTip);
+        playBtn.setToolTipText(Messages.get(playTip));
+        playBtn.repaint();
+        if (n == 0) stepLabel.setText("");
+        else if (stepping) stepLabel.setText(Messages.format("step.counter", traceArea.currentStep() + 1, n));
+        else stepLabel.setText(Messages.format("step.total", n));
+    }
+}

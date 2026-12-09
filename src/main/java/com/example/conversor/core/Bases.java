@@ -1,0 +1,71 @@
+package com.example.conversor.core;
+
+/**
+ * Digits, validation and descriptions for bases 2..36 (letters A..Z stand for digits above 9).
+ */
+public final class Bases {
+    public static final int MIN = 2;
+    public static final int MAX = 36;
+
+    private Bases() {}
+
+    public static void check(int base) {
+        if (base < MIN || base > MAX) throw new IllegalArgumentException("Base must be between 2 and 36");
+    }
+
+    public static int charToDigit(char c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'Z') return 10 + (c - 'A');
+        if (c >= 'a' && c <= 'z') return 10 + (c - 'a');
+        throw new IllegalArgumentException("Invalid digit: " + c);
+    }
+
+    public static char digitToChar(int d) {
+        if (d >= 0 && d <= 9) return (char) ('0' + d);
+        return (char) ('A' + (d - 10));
+    }
+
+    /** Complete number for a base: optional leading '-', at most one '.', and valid digits. */
+    public static boolean isValid(String s, int base) {
+        if (s == null || s.isEmpty()) return false;
+        return isValidPartial(s.trim(), base);
+    }
+
+    /**
+     * Text that is still being typed: like {@link #isValid} but empty text, a lone '-' or '.'
+     * are accepted, and surrounding spaces are not.
+     */
+    public static boolean isValidPartial(String s, int base) {
+        if (s == null) return true;
+        String t = s.startsWith("-") ? s.substring(1) : s;
+        int dots = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == '.') {
+                if (++dots > 1) return false;
+                continue;
+            }
+            try {
+                if (charToDigit(c) >= base) return false;
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Base with its highest digit when it uses letters, e.g. "10" or "16 (F)". */
+    public static String displayName(int base) {
+        if (base <= 10) return String.valueOf(base);
+        return base + " (" + digitToChar(base - 1) + ")";
+    }
+
+    /** Compact description of the valid digits, e.g. "0–7" or "0–9, A–F". */
+    public static String allowedRange(Integer base) {
+        if (base == null) return "";
+        String digits = "0–" + Math.min(base - 1, 9);
+        if (base <= 10) return digits;
+        char last = digitToChar(base - 1);
+        return digits + ", " + (last == 'A' ? "A" : "A–" + last);
+    }
+}

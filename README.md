@@ -44,7 +44,38 @@ mvn clean package
 java -jar target/conversor-bases-1.0-SNAPSHOT.jar
 ```
 
-Si no tienes Maven, importa el proyecto en tu IDE (Eclipse, Spring Tools o IntelliJ) como proyecto Maven y ejecuta la clase `MainApp`.
+Si no tienes Maven, importa el proyecto en tu IDE (Eclipse, Spring Tools o IntelliJ) como proyecto Maven y ejecuta la clase `com.example.conversor.MainApp`.
+
+Para ejecutar solo los tests:
+
+```sh
+mvn test
+```
+
+## Estructura del proyecto
+
+```
+src/main/java/com/example/conversor/
+├── MainApp.java          Punto de entrada
+├── core/                 Lógica sin interfaz: conversiones, operaciones y traza
+│   ├── Converter.java
+│   ├── Bases.java        Dígitos, validación y descripción de cada base
+│   └── Trace.java
+├── config/Config.java    Preferencias guardadas (idioma y tema)
+├── i18n/                 Idiomas y textos traducidos
+└── ui/
+    ├── MainWindow.java   Ventana: encabezado, pestañas y traza
+    ├── HeaderBar.java, HelpDialog.java
+    ├── ConversionPanel.java, OperationsPanel.java
+    ├── trace/            Visor de la traza, resaltado y modo paso a paso
+    ├── components/       Botones, tarjetas, campos y combos con estilo propio
+    ├── icons/            Iconos dibujados con Java2D
+    └── support/          Paleta de colores, fuentes, cambio de tema y de idioma
+src/main/resources/i18n/  Textos de la interfaz (messages_*.properties)
+src/test/java/            Tests JUnit 5
+```
+
+Para añadir o corregir un texto basta con editar los archivos `messages*.properties`; `messages.properties` contiene el español.
 
 ## Guía de uso
 

@@ -1,4 +1,4 @@
-package main.java.com.example.conversor;
+package com.example.conversor.config;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -6,8 +6,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Properties;
 
-public class Config {
+/**
+ * User preferences (language and theme) stored in ~/.conversor.properties.
+ */
+public final class Config {
     private static final String FILENAME = System.getProperty("user.home") + File.separator + ".conversor.properties";
+
+    private Config() {}
 
     public static String loadLanguage() {
         return load("language");
