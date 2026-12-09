@@ -29,7 +29,9 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,6 +51,8 @@ public class MainApp {
     private static final String I18N = "i18n";
     private static final String I18N_TIP = "i18n.tip";
     private static final String ALLOWED_FOR = "allowed.for";
+    // Runnable that rebuilds a component's dynamic text when the language changes
+    private static final String I18N_REFRESH = "i18n.refresh";
     // Client property keys holding a Supplier<Color>, re-applied when the theme changes
     private static final String THEME_FG = "theme.fg";
     private static final String THEME_BG = "theme.bg";
@@ -263,7 +267,7 @@ public class MainApp {
         i18n(copyTraceBtn, "button.copy");
         FlatButton clearTraceBtn = FlatButton.secondary();
         i18n(clearTraceBtn, "button.clear");
-        copyTraceBtn.addActionListener(e -> copyToClipboard(traceArea.getText()));
+        copyTraceBtn.addActionListener(e -> copyToClipboard(traceArea.fullText()));
         clearTraceBtn.addActionListener(e -> traceArea.clear());
 
         JPanel traceHeader = new JPanel(new BorderLayout());
@@ -294,7 +298,88 @@ public class MainApp {
         legend.add(legendItem("legend.digit", () -> DIGIT));
         legend.add(legendItem("legend.result", () -> SUCCESS));
         legend.add(hint("legend.click"));
-        traceCard.add(legend, BorderLayout.SOUTH);
+
+        // Step-through controls: reveal the trace one line at a time
+        FlatButton firstBtn = stepButton(new StepIcon(StepIcon.Kind.FIRST), "tip.first");
+        FlatButton prevBtn = stepButton(new StepIcon(StepIcon.Kind.PREV), "tip.prev");
+        StepIcon playIcon = new StepIcon(StepIcon.Kind.PLAY);
+        FlatButton playBtn = stepButton(playIcon, "tip.play");
+        FlatButton nextBtn = stepButton(new StepIcon(StepIcon.Kind.NEXT), "tip.next");
+        FlatButton allBtn = FlatButton.secondary();
+        i18n(allBtn, "button.showAll");
+        i18nTip(allBtn, "tip.showAll");
+        JLabel stepLabel = fg(new JLabel(), () -> MUTED);
+        stepLabel.setFont(uiFont(Font.PLAIN, 12));
+        Timer playTimer = new Timer(900, null);
+
+        Runnable updateStepBar = () -> {
+            int n = traceArea.stepCount();
+            boolean stepping = traceArea.isStepping();
+            // A new trace or "show all" ends playback
+            if (!stepping) playTimer.stop();
+            firstBtn.setEnabled(n > 0 && !(stepping && traceArea.currentStep() == 0));
+            prevBtn.setEnabled(stepping && traceArea.currentStep() > 0);
+            nextBtn.setEnabled(n > 0 && !traceArea.atEnd());
+            playBtn.setEnabled(n > 0);
+            allBtn.setEnabled(stepping);
+            boolean playing = playTimer.isRunning();
+            playIcon.setKind(playing ? StepIcon.Kind.PAUSE : StepIcon.Kind.PLAY);
+            i18nTip(playBtn, playing ? "tip.pause" : "tip.play");
+            playBtn.setToolTipText(messages(playing ? "tip.pause" : "tip.play", lang));
+            playBtn.repaint();
+            if (n == 0) stepLabel.setText("");
+            else if (stepping) stepLabel.setText(String.format(messages("step.counter", lang), traceArea.currentStep() + 1, n));
+            else stepLabel.setText(String.format(messages("step.total", lang), n));
+        };
+        // Counter text depends on the language, so refresh it when the language changes
+        stepLabel.putClientProperty(I18N_REFRESH, updateStepBar);
+        traceArea.setOnStepChange(updateStepBar);
+
+        playTimer.addActionListener(e -> {
+            traceArea.next();
+            if (traceArea.atEnd()) playTimer.stop();
+            updateStepBar.run();
+        });
+        playBtn.addActionListener(e -> {
+            if (playTimer.isRunning()) {
+                playTimer.stop();
+            } else {
+                if (!traceArea.isStepping() || traceArea.atEnd()) traceArea.first();
+                if (!traceArea.atEnd()) playTimer.start();
+            }
+            updateStepBar.run();
+        });
+        firstBtn.addActionListener(e -> { playTimer.stop(); traceArea.first(); });
+        prevBtn.addActionListener(e -> { playTimer.stop(); traceArea.prev(); });
+        nextBtn.addActionListener(e -> { playTimer.stop(); traceArea.next(); });
+        allBtn.addActionListener(e -> { playTimer.stop(); traceArea.showAll(); });
+
+        // Keyboard shortcuts while the trace has focus
+        bindKey(traceArea, "LEFT", prevBtn::doClick);
+        bindKey(traceArea, "RIGHT", nextBtn::doClick);
+        bindKey(traceArea, "HOME", firstBtn::doClick);
+        bindKey(traceArea, "END", allBtn::doClick);
+        bindKey(traceArea, "SPACE", playBtn::doClick);
+
+        JPanel stepButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        stepButtons.setOpaque(false);
+        stepButtons.add(firstBtn);
+        stepButtons.add(prevBtn);
+        stepButtons.add(playBtn);
+        stepButtons.add(nextBtn);
+        stepButtons.add(allBtn);
+        JPanel stepBar = new JPanel(new BorderLayout(12, 0));
+        stepBar.setOpaque(false);
+        stepBar.setBorder(new EmptyBorder(12, 0, 0, 0));
+        stepBar.add(stepButtons, BorderLayout.WEST);
+        stepBar.add(stepLabel, BorderLayout.CENTER);
+        updateStepBar.run();
+
+        JPanel traceFooter = new JPanel(new BorderLayout());
+        traceFooter.setOpaque(false);
+        traceFooter.add(stepBar, BorderLayout.NORTH);
+        traceFooter.add(legend, BorderLayout.SOUTH);
+        traceCard.add(traceFooter, BorderLayout.SOUTH);
 
         // ---------- Body layout: tabbed controls on the left, trace on the right ----------
         CardLayout tabsLayout = new CardLayout();
@@ -668,6 +753,21 @@ public class MainApp {
         return l;
     }
 
+    private static FlatButton stepButton(Icon icon, String tipKey) {
+        FlatButton b = FlatButton.secondary();
+        b.setIcon(icon);
+        b.setBorder(new EmptyBorder(7, 10, 7, 10));
+        i18nTip(b, tipKey);
+        return b;
+    }
+
+    private static void bindKey(JComponent c, String key, Runnable action) {
+        c.getInputMap().put(KeyStroke.getKeyStroke(key), key);
+        c.getActionMap().put(key, new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { action.run(); }
+        });
+    }
+
     private static JLabel legendItem(String key, Supplier<Color> color) {
         JLabel l = hint(key);
         l.setIcon(new DotIcon(color));
@@ -789,6 +889,8 @@ public class MainApp {
                 if (jc instanceof JLabel) ((JLabel) jc).setText(text);
                 else if (jc instanceof AbstractButton) ((AbstractButton) jc).setText(text);
             }
+            Object refresh = jc.getClientProperty(I18N_REFRESH);
+            if (refresh instanceof Runnable) ((Runnable) refresh).run();
             Object tip = jc.getClientProperty(I18N_TIP);
             if (tip != null) jc.setToolTipText(messages((String) tip, lang));
             if (jc instanceof JComboBox) jc.repaint();
@@ -1068,6 +1170,10 @@ public class MainApp {
         private boolean error;
         private boolean updating;
         private Object lineTag;
+        // Step-through state: indices of the non-blank lines, and the last step shown (-1 = whole trace)
+        private final List<Integer> stepLines = new ArrayList<>();
+        private int current = -1;
+        private Runnable onStepChange = () -> {};
 
         // Paints the marked line across the full width, with an accent bar on the left
         private final Highlighter.HighlightPainter linePainter = (g, p0, p1, bounds, c) -> {
@@ -1090,10 +1196,51 @@ public class MainApp {
         void show(String text, boolean error) {
             this.text = text == null ? "" : text;
             this.error = error;
+            stepLines.clear();
+            String[] lines = this.text.split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                if (!lines[i].trim().isEmpty()) stepLines.add(i);
+            }
+            current = -1;
             refresh();
+            onStepChange.run();
         }
 
         void clear() { show("", false); }
+
+        /** The whole trace, even while only some steps are visible. */
+        String fullText() { return text; }
+
+        void setOnStepChange(Runnable r) { onStepChange = r; }
+
+        int stepCount() { return error ? 0 : stepLines.size(); }
+
+        int currentStep() { return current; }
+
+        boolean isStepping() { return current >= 0; }
+
+        boolean atEnd() { return isStepping() && current == stepCount() - 1; }
+
+        void first() { if (stepCount() > 0) goTo(0); }
+
+        void next() {
+            if (!isStepping()) first();
+            else if (!atEnd()) goTo(current + 1);
+        }
+
+        void prev() { if (isStepping() && current > 0) goTo(current - 1); }
+
+        void showAll() {
+            current = -1;
+            refresh();
+            onStepChange.run();
+        }
+
+        private void goTo(int step) {
+            current = step;
+            refresh();
+            onStepChange.run();
+        }
 
         @Override
         public boolean getScrollableTracksViewportWidth() {
@@ -1111,8 +1258,10 @@ public class MainApp {
             String[] lines = text.split("\n", -1);
             int last = lines.length - 1;
             while (last > 0 && lines[last].trim().isEmpty()) last--;
+            // While stepping, only the lines up to the current step are shown
+            int limit = isStepping() ? stepLines.get(current) : lines.length - 1;
             try {
-                for (int i = 0; i < lines.length; i++) {
+                for (int i = 0; i <= limit; i++) {
                     String line = lines[i];
                     int start = doc.getLength();
                     SimpleAttributeSet chars = new SimpleAttributeSet(base);
@@ -1137,7 +1286,7 @@ public class MainApp {
                         step = true;
                         StyleConstants.setLeftIndent(para, 18);
                     }
-                    doc.insertString(start, i < lines.length - 1 ? line + "\n" : line, chars);
+                    doc.insertString(start, i < limit ? line + "\n" : line, chars);
                     doc.setParagraphAttributes(start, line.length(), para, false);
                     if (step) highlightDigit(doc, start, line, chars);
                 }
@@ -1149,6 +1298,17 @@ public class MainApp {
             lineTag = null;
             setCaretPosition(0);
             updating = false;
+            if (isStepping()) {
+                // Mark the step just revealed and keep it in view once the new document is laid out
+                markLine(limit);
+                Element line = doc.getDefaultRootElement().getElement(limit);
+                SwingUtilities.invokeLater(() -> {
+                    try {
+                        Rectangle2D r = modelToView2D(line.getStartOffset());
+                        if (r != null) scrollRectToVisible(new Rectangle(0, (int) r.getY() - 40, 1, (int) r.getHeight() + 80));
+                    } catch (BadLocationException ignore) {}
+                });
+            }
         }
 
         private static void highlightDigit(StyledDocument doc, int start, String line, AttributeSet chars) {
@@ -1165,18 +1325,72 @@ public class MainApp {
         }
 
         private void markCaretLine() {
+            Element root = getDocument().getDefaultRootElement();
+            markLine(root.getElementIndex(getCaretPosition()));
+        }
+
+        private void markLine(int lineIndex) {
             Highlighter h = getHighlighter();
             if (lineTag != null) h.removeHighlight(lineTag);
             lineTag = null;
             if (!text.isEmpty()) {
-                Element root = getDocument().getDefaultRootElement();
-                Element line = root.getElement(root.getElementIndex(getCaretPosition()));
+                Element line = getDocument().getDefaultRootElement().getElement(lineIndex);
                 try {
                     lineTag = h.addHighlight(line.getStartOffset(), line.getEndOffset(), linePainter);
                 } catch (BadLocationException ignore) {}
             }
             repaint();
         }
+    }
+
+    /** Media-style icons for the step-through controls, drawn so they do not depend on font glyphs. */
+    private static class StepIcon implements Icon {
+        enum Kind { FIRST, PREV, NEXT, PLAY, PAUSE }
+
+        private Kind kind;
+
+        StepIcon(Kind kind) { this.kind = kind; }
+
+        void setKind(Kind kind) { this.kind = kind; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(c.isEnabled() ? TEXT : MUTED);
+            switch (kind) {
+                case FIRST:
+                    g2.fillRect(x + 2, y + 2, 2, 10);
+                    g2.fill(triangle(x + 12, y + 2, x + 5, y + 7, x + 12, y + 12));
+                    break;
+                case PREV:
+                    g2.fill(triangle(x + 10, y + 2, x + 3, y + 7, x + 10, y + 12));
+                    break;
+                case NEXT:
+                    g2.fill(triangle(x + 4, y + 2, x + 11, y + 7, x + 4, y + 12));
+                    break;
+                case PLAY:
+                    g2.fill(triangle(x + 3, y + 1, x + 12, y + 7, x + 3, y + 13));
+                    break;
+                case PAUSE:
+                    g2.fillRect(x + 3, y + 2, 3, 10);
+                    g2.fillRect(x + 8, y + 2, 3, 10);
+                    break;
+            }
+            g2.dispose();
+        }
+
+        private static Path2D triangle(float x1, float y1, float x2, float y2, float x3, float y3) {
+            Path2D p = new Path2D.Float();
+            p.moveTo(x1, y1);
+            p.lineTo(x2, y2);
+            p.lineTo(x3, y3);
+            p.closePath();
+            return p;
+        }
+
+        @Override public int getIconWidth() { return 14; }
+        @Override public int getIconHeight() { return 14; }
     }
 
     /** Small filled circle used in the trace legend. */
@@ -1449,6 +1663,24 @@ public class MainApp {
                         switch (lang) { case "en": return "Dark mode"; case "pt": return "Modo escuro"; case "zh": return "深色模式"; default: return "Modo oscuro"; }
                     case "tip.light":
                         switch (lang) { case "en": return "Light mode"; case "pt": return "Modo claro"; case "zh": return "浅色模式"; default: return "Modo claro"; }
+                    case "tip.first":
+                        switch (lang) { case "en": return "First step (Home)"; case "pt": return "Primeiro passo (Home)"; case "zh": return "第一步 (Home)"; default: return "Primer paso (Inicio)"; }
+                    case "tip.prev":
+                        switch (lang) { case "en": return "Previous step (←)"; case "pt": return "Passo anterior (←)"; case "zh": return "上一步 (←)"; default: return "Paso anterior (←)"; }
+                    case "tip.next":
+                        switch (lang) { case "en": return "Next step (→)"; case "pt": return "Próximo passo (→)"; case "zh": return "下一步 (→)"; default: return "Paso siguiente (→)"; }
+                    case "tip.play":
+                        switch (lang) { case "en": return "Play step by step (Space)"; case "pt": return "Reproduzir passo a passo (Espaço)"; case "zh": return "逐步播放 (空格)"; default: return "Reproducir paso a paso (Espacio)"; }
+                    case "tip.pause":
+                        switch (lang) { case "en": return "Pause (Space)"; case "pt": return "Pausar (Espaço)"; case "zh": return "暂停 (空格)"; default: return "Pausar (Espacio)"; }
+                    case "tip.showAll":
+                        switch (lang) { case "en": return "Show the whole trace (End)"; case "pt": return "Mostrar todo o rastreamento (End)"; case "zh": return "显示全部过程 (End)"; default: return "Mostrar toda la traza (Fin)"; }
+                    case "button.showAll":
+                        switch (lang) { case "en": return "Show all"; case "pt": return "Ver tudo"; case "zh": return "显示全部"; default: return "Ver todo"; }
+                    case "step.counter":
+                        switch (lang) { case "en": return "Step %d of %d"; case "pt": return "Passo %d de %d"; case "zh": return "第 %d 步，共 %d 步"; default: return "Paso %d de %d"; }
+                    case "step.total":
+                        switch (lang) { case "en": return "%d steps · use the controls to go step by step"; case "pt": return "%d passos · use os controles para avançar passo a passo"; case "zh": return "共 %d 步 · 使用控制按钮逐步查看"; default: return "%d pasos · usa los controles para avanzar paso a paso"; }
                     case "legend.section":
                         switch (lang) { case "en": return "Stage"; case "pt": return "Etapa"; case "zh": return "阶段"; default: return "Etapa"; }
                     case "legend.digit":
@@ -1464,13 +1696,13 @@ public class MainApp {
                             case "help.text":
                         switch (lang) {
                             case "en":
-                                return "Quick usage:\n1) Select origin and destination bases.\n2) Type number (use '.' for fraction).\n3) Press Convert (or Enter) to see step-by-step trace.\n\nOperations:\n- Enter A and B, select bases and result base, choose op and press Calculate.\n\nInput rules:\n- Only digits/letters valid for the base are accepted.\n- Only one '.' for fraction and optional leading '-'.\n\nPrecision:\n- Fraction conversions generate up to 20 digits in target base.\n- Internal precision uses BigDecimal with 50 significant digits.";
+                                return "Quick usage:\n1) Select origin and destination bases.\n2) Type number (use '.' for fraction).\n3) Press Convert (or Enter) to see step-by-step trace.\n4) Use the controls under the trace (or ← →, Space) to reveal it one step at a time.\n\nOperations:\n- Enter A and B, select bases and result base, choose op and press Calculate.\n\nInput rules:\n- Only digits/letters valid for the base are accepted.\n- Only one '.' for fraction and optional leading '-'.\n\nPrecision:\n- Fraction conversions generate up to 20 digits in target base.\n- Internal precision uses BigDecimal with 50 significant digits.";
                             case "pt":
-                                return "Uso rápido:\n1) Selecione a base de origem e a base de destino.\n2) Digite o número (use '.' para parte fracionária).\n3) Clique em 'Converter' (ou Enter) para ver a traça passo a passo.\n\nOperações:\n- Insira A e B, selecione as bases de A, B e a base do resultado, escolha a operação e clique em 'Calcular'.\n\nRegras de entrada:\n- Só são aceitos dígitos/letras válidos para a base (ex.: base 12 aceita 0-9, A, B).\n- Apenas um ponto '.' para a parte fracionária e opcionalmente um sinal '-' no início.\n\nPrecisão:\n- Conversões de fração geram até 20 dígitos na base destino.\n- A precisão interna usa BigDecimal com 50 dígitos significativos.";
+                                return "Uso rápido:\n1) Selecione a base de origem e a base de destino.\n2) Digite o número (use '.' para parte fracionária).\n3) Clique em 'Converter' (ou Enter) para ver a traça passo a passo.\n4) Use os controles abaixo da traça (ou ← →, Espaço) para revelá-la passo a passo.\n\nOperações:\n- Insira A e B, selecione as bases de A, B e a base do resultado, escolha a operação e clique em 'Calcular'.\n\nRegras de entrada:\n- Só são aceitos dígitos/letras válidos para a base (ex.: base 12 aceita 0-9, A, B).\n- Apenas um ponto '.' para a parte fracionária e opcionalmente um sinal '-' no início.\n\nPrecisão:\n- Conversões de fração geram até 20 dígitos na base destino.\n- A precisão interna usa BigDecimal com 50 dígitos significativos.";
                             case "zh":
-                                return "快速使用：\n1) 选择源进制和目标进制。\n2) 输入数字（小数用'.'表示）。\n3) 点击“转换”（或按回车）查看逐步计算过程。\n\n运算：\n- 输入 A 和 B，选择它们的进制以及结果进制，选择运算并点击“计算”。\n\n输入规则：\n- 仅允许该进制的数字/字母（例如，进制12允许0-9和A、B）。\n- 仅允许一个小数点和可选的前导负号。\n\n精度：\n- 小数部分转换在目标进制中最多产生20位小数。\n- 内部计算使用具有50位有效数字的 BigDecimal。";
+                                return "快速使用：\n1) 选择源进制和目标进制。\n2) 输入数字（小数用'.'表示）。\n3) 点击“转换”（或按回车）查看逐步计算过程。\n4) 使用过程下方的控制按钮（或 ← →、空格）逐步显示。\n\n运算：\n- 输入 A 和 B，选择它们的进制以及结果进制，选择运算并点击“计算”。\n\n输入规则：\n- 仅允许该进制的数字/字母（例如，进制12允许0-9和A、B）。\n- 仅允许一个小数点和可选的前导负号。\n\n精度：\n- 小数部分转换在目标进制中最多产生20位小数。\n- 内部计算使用具有50位有效数字的 BigDecimal。";
                             default:
-                                return "Uso rápido:\n1) Seleccione la base origen y la base destino desde las listas.\n2) Escriba el número (opcionalmente con parte fraccionaria usando '.') en el campo 'Número'.\n3) Pulse 'Convertir' (o Enter) para ver la traza paso a paso.\n4) Use el botón de intercambio para invertir las bases y reutilizar el resultado.\n\nOperaciones:\n- Ingrese A y B, seleccione sus bases y la base resultado, elija operación y pulse 'Calcular'.\n- Se muestran pasos detallados de parseo y de la operación.\n\nReglas de entrada:\n- Solo se permiten los dígitos y letras válidas según la base (p.ej. base 12 permite 0-9 y A,B).\n- Se permite un '-' inicial y a lo más un '.' decimal.\n\nPrecisión:\n- Las conversiones de parte fraccionaria generan hasta 20 dígitos en la base destino.\n- La precisión interna usa BigDecimal con 50 cifras significativas.";
+                                return "Uso rápido:\n1) Seleccione la base origen y la base destino desde las listas.\n2) Escriba el número (opcionalmente con parte fraccionaria usando '.') en el campo 'Número'.\n3) Pulse 'Convertir' (o Enter) para ver la traza paso a paso.\n4) Use el botón de intercambio para invertir las bases y reutilizar el resultado.\n5) Con los controles bajo la traza (o ← →, Espacio) puede revelarla paso a paso.\n\nOperaciones:\n- Ingrese A y B, seleccione sus bases y la base resultado, elija operación y pulse 'Calcular'.\n- Se muestran pasos detallados de parseo y de la operación.\n\nReglas de entrada:\n- Solo se permiten los dígitos y letras válidas según la base (p.ej. base 12 permite 0-9 y A,B).\n- Se permite un '-' inicial y a lo más un '.' decimal.\n\nPrecisión:\n- Las conversiones de parte fraccionaria generan hasta 20 dígitos en la base destino.\n- La precisión interna usa BigDecimal con 50 cifras significativas.";
                         }
                     case "conv.title":
                         switch (lang) { case "en": return "Conversion"; case "pt": return "Conversão"; case "zh": return "进制转换"; default: return "Conversión"; }

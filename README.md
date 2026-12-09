@@ -21,6 +21,7 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
   - los **resultados** en verde, y el resultado final destacado.
 
   Al hacer clic en una línea queda marcada, para seguir el cálculo con más facilidad.
+- **Modo paso a paso**: la traza puede revelarse línea por línea, manualmente o en reproducción automática, con un contador "Paso N de M".
 - **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
 - **Interfaz moderna**:
   - Pestañas para Conversión y Operaciones, con la traza siempre visible a la derecha.
@@ -66,7 +67,19 @@ Si no tienes Maven, importa el proyecto en tu IDE (Eclipse, Spring Tools o Intel
 **Traza**
 - La leyenda al pie explica los colores: Etapa, Dígito obtenido y Resultado.
 - Haz clic en cualquier línea para marcarla mientras sigues el cálculo.
-- **Copiar** copia la traza como texto plano al portapapeles y **Limpiar** la borra.
+- **Copiar** copia la traza completa como texto plano al portapapeles y **Limpiar** la borra.
+
+**Paso a paso**
+
+Tras convertir o calcular se ve la traza completa. Con los controles bajo la traza puedes recorrerla paso a paso: las líneas aparecen de una en una y la actual queda marcada.
+
+| Control | Atajo (con la traza enfocada) | Acción |
+| --- | --- | --- |
+| ⏮ | Inicio | Ir al primer paso |
+| ◀ | ← | Paso anterior |
+| ▶ / ⏸ | Espacio | Reproducir automáticamente o pausar |
+| ▶ | → | Paso siguiente |
+| Ver todo | Fin | Mostrar la traza completa |
 
 ## Precisión y límites
 
@@ -76,7 +89,7 @@ Si no tienes Maven, importa el proyecto en tu IDE (Eclipse, Spring Tools o Intel
 ## Mejoras futuras
 
 - Permitir configurar el número máximo de dígitos fraccionarios.
-- Avanzar por la traza paso a paso (modo animado o con botones anterior/siguiente).
+- Permitir ajustar la velocidad de la reproducción paso a paso.
 - Detectar y representar fracciones periódicas.
 
 ## Licencia
