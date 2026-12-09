@@ -15,7 +15,12 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
 - **Conversión entre bases 2..36**, usando las letras A..Z para dígitos mayores que 9. Las bases comunes muestran su nombre (Binario, Octal, Decimal, Hexadecimal).
 - **Parte fraccionaria** con punto decimal (por ejemplo `101101.1`₂ → `2D.8`₁₆).
 - **Operaciones** (+, −, ×, ÷) entre dos números en bases diferentes, con el resultado en la base que elijas. La división se calcula con `BigDecimal`.
-- **Traza paso a paso** de cada conversión u operación (parte entera y fraccionaria), pensada para aprender el procedimiento.
+- **Traza paso a paso** de cada conversión u operación (parte entera y fraccionaria), pensada para aprender el procedimiento. La traza resalta cada tipo de línea:
+  - las **etapas** del cálculo en color de acento;
+  - los **pasos** con sangría, con el **dígito que produce cada paso** en naranja (`rem 13`, `-> digit 8`, `+ 1`);
+  - los **resultados** en verde, y el resultado final destacado.
+
+  Al hacer clic en una línea queda marcada, para seguir el cálculo con más facilidad.
 - **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
 - **Interfaz moderna**:
   - Pestañas para Conversión y Operaciones, con la traza siempre visible a la derecha.
@@ -58,7 +63,10 @@ Si no tienes Maven, importa el proyecto en tu IDE (Eclipse, Spring Tools o Intel
 - **Ayuda** (o F1): muestra una guía rápida.
 - **Luna/sol**: alterna entre modo claro y oscuro.
 
-En la traza, los botones **Copiar** y **Limpiar** copian el texto al portapapeles o lo borran.
+**Traza**
+- La leyenda al pie explica los colores: Etapa, Dígito obtenido y Resultado.
+- Haz clic en cualquier línea para marcarla mientras sigues el cálculo.
+- **Copiar** copia la traza como texto plano al portapapeles y **Limpiar** la borra.
 
 ## Precisión y límites
 
@@ -68,7 +76,7 @@ En la traza, los botones **Copiar** y **Limpiar** copian el texto al portapapele
 ## Mejoras futuras
 
 - Permitir configurar el número máximo de dígitos fraccionarios.
-- Resaltar los pasos de la traza y permitir avanzar paso a paso.
+- Avanzar por la traza paso a paso (modo animado o con botones anterior/siguiente).
 - Detectar y representar fracciones periódicas.
 
 ## Licencia

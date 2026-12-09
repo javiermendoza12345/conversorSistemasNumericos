@@ -10,8 +10,14 @@ import javax.swing.plaf.basic.ComboPopup;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultStyledDocument;
 import javax.swing.text.DocumentFilter;
+import javax.swing.text.Element;
+import javax.swing.text.Highlighter;
 import javax.swing.text.JTextComponent;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import javax.swing.text.StyledDocument;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.FocusAdapter;
@@ -21,9 +27,12 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Arrays;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Swing GUI to use the Converter and display step-by-step traces.
@@ -32,7 +41,7 @@ public class MainApp {
     // Palette: values are swapped by applyPalette() when switching between light and dark mode
     private static Color BG, CARD, FIELD_BG, BORDER, PRIMARY, PRIMARY_HOVER, ACCENT_TEXT, PRIMARY_SOFT, PRIMARY_LINE,
             HOVER_SOFT, TEXT, MUTED, ERROR_FG, ERROR_SOFT, ERROR_LINE, TRACE_BG, SCROLL_THUMB,
-            HEADER_FROM, HEADER_TO, HEADER_SUB;
+            HEADER_FROM, HEADER_TO, HEADER_SUB, SUCCESS, SUCCESS_SOFT, DIGIT;
     private static final Color ON_PRIMARY = Color.WHITE;
     private static boolean dark;
 
@@ -70,6 +79,9 @@ public class MainApp {
             HEADER_FROM = new Color(0x1F2D6E);
             HEADER_TO = new Color(0x34489E);
             HEADER_SUB = new Color(0xB8C4F0);
+            SUCCESS = new Color(0x69DB7C);
+            SUCCESS_SOFT = new Color(0x1A2E22);
+            DIGIT = new Color(0xFFA94D);
         } else {
             BG = new Color(0xF1F4F9);
             CARD = Color.WHITE;
@@ -91,6 +103,9 @@ public class MainApp {
             HEADER_FROM = new Color(0x364FC7);
             HEADER_TO = new Color(0x5C7CFA);
             HEADER_SUB = new Color(0xDBE4FF);
+            SUCCESS = new Color(0x2B8A3E);
+            SUCCESS_SOFT = new Color(0xEBFBEE);
+            DIGIT = new Color(0xD9480F);
         }
         UIManager.put("ToolTip.background", CARD);
         UIManager.put("ToolTip.foreground", TEXT);
@@ -232,8 +247,7 @@ public class MainApp {
         r.gridy = 13; r.insets = new Insets(0, 0, 0, 0); opCard.add(opResult, r);
 
         // ---------- Trace card ----------
-        JTextArea traceArea = new JTextArea();
-        traceArea.setEditable(false);
+        TracePane traceArea = new TracePane();
         traceArea.setFont(codeFont(Font.PLAIN, 14));
         fg(traceArea, () -> TEXT);
         bg(traceArea, () -> TRACE_BG);
@@ -250,7 +264,7 @@ public class MainApp {
         FlatButton clearTraceBtn = FlatButton.secondary();
         i18n(clearTraceBtn, "button.clear");
         copyTraceBtn.addActionListener(e -> copyToClipboard(traceArea.getText()));
-        clearTraceBtn.addActionListener(e -> traceArea.setText(""));
+        clearTraceBtn.addActionListener(e -> traceArea.clear());
 
         JPanel traceHeader = new JPanel(new BorderLayout());
         traceHeader.setOpaque(false);
@@ -271,6 +285,16 @@ public class MainApp {
         traceCard.setBorder(new EmptyBorder(18, 20, 20, 20));
         traceCard.add(traceHeader, BorderLayout.NORTH);
         traceCard.add(traceScroll, BorderLayout.CENTER);
+
+        // Color legend for the trace highlighting
+        JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        legend.setOpaque(false);
+        legend.setBorder(new EmptyBorder(10, 0, 0, 0));
+        legend.add(legendItem("legend.section", () -> ACCENT_TEXT));
+        legend.add(legendItem("legend.digit", () -> DIGIT));
+        legend.add(legendItem("legend.result", () -> SUCCESS));
+        legend.add(hint("legend.click"));
+        traceCard.add(legend, BorderLayout.SOUTH);
 
         // ---------- Body layout: tabbed controls on the left, trace on the right ----------
         CardLayout tabsLayout = new CardLayout();
@@ -409,12 +433,11 @@ public class MainApp {
                 Converter.Trace trace = new Converter.Trace();
                 String res = Converter.convert(value, f, t, trace);
                 trace.add("\n" + messages("final", lang) + res);
-                traceArea.setText(trace.toString());
-                traceArea.setCaretPosition(0);
+                traceArea.show(trace.toString(), false);
                 convResult.showResult(res, t);
             } catch (Exception ex) {
                 String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
-                traceArea.setText(messages("error.prefix", lang) + msg);
+                traceArea.show(messages("error.prefix", lang) + msg, true);
                 convResult.showError(msg);
             }
         };
@@ -452,12 +475,11 @@ public class MainApp {
                 Converter.Trace trace = new Converter.Trace();
                 String res = Converter.operate(A, bA, B, bB, op, bR, trace);
                 trace.add("\n" + messages("result", lang) + res);
-                traceArea.setText(trace.toString());
-                traceArea.setCaretPosition(0);
+                traceArea.show(trace.toString(), false);
                 opResult.showResult(res, bR);
             } catch (Exception ex) {
                 String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
-                traceArea.setText(messages("error.prefix", lang) + msg);
+                traceArea.show(messages("error.prefix", lang) + msg, true);
                 opResult.showError(msg);
             }
         };
@@ -646,6 +668,13 @@ public class MainApp {
         return l;
     }
 
+    private static JLabel legendItem(String key, Supplier<Color> color) {
+        JLabel l = hint(key);
+        l.setIcon(new DotIcon(color));
+        l.setIconTextGap(6);
+        return l;
+    }
+
     private static JTextField styledField() {
         JTextField f = new RoundField();
         f.setFont(codeFont(Font.PLAIN, 17));
@@ -720,6 +749,7 @@ public class MainApp {
             Object b = jc.getClientProperty(THEME_BG);
             if (b instanceof Supplier) jc.setBackground(((Supplier<Color>) b).get());
             if (jc instanceof JTextComponent) styleText((JTextComponent) jc);
+            if (jc instanceof TracePane) ((TracePane) jc).refresh();
         }
         if (comp instanceof Container) {
             for (Component child : ((Container) comp).getComponents()) restyle(child);
@@ -1019,6 +1049,155 @@ public class MainApp {
         }
     }
 
+    /**
+     * Trace viewer that highlights each kind of line: stages, indented steps with the digit each
+     * step produces, intermediate results and the final result. Clicking a line marks it.
+     * The plain text is unchanged, so copying the trace still gives the original text.
+     */
+    private static class TracePane extends JTextPane {
+        // Group 1 is the digit (or value) produced by the step
+        private static final Pattern[] DIGIT_PATTERNS = {
+                Pattern.compile("rem (\\S+)$"),
+                Pattern.compile("-> digit (\\S+)$"),
+                Pattern.compile("^(?:Int )?[Ss]tep: acc=\\S+ \\* \\d+ \\+ (\\S+)$"),
+                Pattern.compile("^Frac step: add (\\S+)/"),
+                Pattern.compile("division: .* = (\\S+)$"),
+        };
+
+        private String text = "";
+        private boolean error;
+        private boolean updating;
+        private Object lineTag;
+
+        // Paints the marked line across the full width, with an accent bar on the left
+        private final Highlighter.HighlightPainter linePainter = (g, p0, p1, bounds, c) -> {
+            try {
+                Rectangle2D r = c.modelToView2D(p0);
+                int y = (int) r.getY();
+                int h = (int) Math.ceil(r.getHeight());
+                g.setColor(PRIMARY_SOFT);
+                g.fillRect(0, y, c.getWidth(), h);
+                g.setColor(PRIMARY);
+                g.fillRect(0, y, 3, h);
+            } catch (BadLocationException ignore) {}
+        };
+
+        TracePane() {
+            setEditable(false);
+            addCaretListener(e -> { if (!updating) markCaretLine(); });
+        }
+
+        void show(String text, boolean error) {
+            this.text = text == null ? "" : text;
+            this.error = error;
+            refresh();
+        }
+
+        void clear() { show("", false); }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            // No wrapping: long lines scroll horizontally
+            return getParent() == null || getUI().getPreferredSize(this).width <= getParent().getWidth();
+        }
+
+        // Rebuilds the styled document with the current palette
+        void refresh() {
+            StyledDocument doc = new DefaultStyledDocument();
+            SimpleAttributeSet base = new SimpleAttributeSet();
+            StyleConstants.setFontFamily(base, getFont().getFamily());
+            StyleConstants.setFontSize(base, getFont().getSize());
+            StyleConstants.setForeground(base, TEXT);
+            String[] lines = text.split("\n", -1);
+            int last = lines.length - 1;
+            while (last > 0 && lines[last].trim().isEmpty()) last--;
+            try {
+                for (int i = 0; i < lines.length; i++) {
+                    String line = lines[i];
+                    int start = doc.getLength();
+                    SimpleAttributeSet chars = new SimpleAttributeSet(base);
+                    SimpleAttributeSet para = new SimpleAttributeSet();
+                    boolean step = false;
+                    if (error) {
+                        StyleConstants.setForeground(chars, ERROR_FG);
+                    } else if (i == last && i > 0) {
+                        StyleConstants.setBold(chars, true);
+                        StyleConstants.setForeground(chars, SUCCESS);
+                        StyleConstants.setBackground(chars, SUCCESS_SOFT);
+                        StyleConstants.setFontSize(chars, getFont().getSize() + 2);
+                    } else if (line.startsWith("Parsing") || line.startsWith("Converting") || line.startsWith("Operation:")) {
+                        StyleConstants.setBold(chars, true);
+                        StyleConstants.setForeground(chars, ACCENT_TEXT);
+                        if (i > 0) StyleConstants.setSpaceAbove(para, 10);
+                    } else if (line.startsWith("Result")) {
+                        StyleConstants.setBold(chars, true);
+                        StyleConstants.setForeground(chars, SUCCESS);
+                        StyleConstants.setLeftIndent(para, 18);
+                    } else if (!line.trim().isEmpty()) {
+                        step = true;
+                        StyleConstants.setLeftIndent(para, 18);
+                    }
+                    doc.insertString(start, i < lines.length - 1 ? line + "\n" : line, chars);
+                    doc.setParagraphAttributes(start, line.length(), para, false);
+                    if (step) highlightDigit(doc, start, line, chars);
+                }
+            } catch (BadLocationException ignore) {}
+            updating = true;
+            // Highlights survive a document swap, so drop the old line mark explicitly
+            getHighlighter().removeAllHighlights();
+            setDocument(doc);
+            lineTag = null;
+            setCaretPosition(0);
+            updating = false;
+        }
+
+        private static void highlightDigit(StyledDocument doc, int start, String line, AttributeSet chars) {
+            for (Pattern p : DIGIT_PATTERNS) {
+                Matcher m = p.matcher(line);
+                if (m.find()) {
+                    SimpleAttributeSet d = new SimpleAttributeSet(chars);
+                    StyleConstants.setBold(d, true);
+                    StyleConstants.setForeground(d, DIGIT);
+                    doc.setCharacterAttributes(start + m.start(1), m.end(1) - m.start(1), d, false);
+                    return;
+                }
+            }
+        }
+
+        private void markCaretLine() {
+            Highlighter h = getHighlighter();
+            if (lineTag != null) h.removeHighlight(lineTag);
+            lineTag = null;
+            if (!text.isEmpty()) {
+                Element root = getDocument().getDefaultRootElement();
+                Element line = root.getElement(root.getElementIndex(getCaretPosition()));
+                try {
+                    lineTag = h.addHighlight(line.getStartOffset(), line.getEndOffset(), linePainter);
+                } catch (BadLocationException ignore) {}
+            }
+            repaint();
+        }
+    }
+
+    /** Small filled circle used in the trace legend. */
+    private static class DotIcon implements Icon {
+        private final Supplier<Color> color;
+
+        DotIcon(Supplier<Color> color) { this.color = color; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color.get());
+            g2.fill(new Ellipse2D.Float(x, y, 9, 9));
+            g2.dispose();
+        }
+
+        @Override public int getIconWidth() { return 9; }
+        @Override public int getIconHeight() { return 9; }
+    }
+
     /** Text field with a rounded background so its corners blend with the card. */
     private static class RoundField extends JTextField {
         RoundField() {
@@ -1270,6 +1449,14 @@ public class MainApp {
                         switch (lang) { case "en": return "Dark mode"; case "pt": return "Modo escuro"; case "zh": return "深色模式"; default: return "Modo oscuro"; }
                     case "tip.light":
                         switch (lang) { case "en": return "Light mode"; case "pt": return "Modo claro"; case "zh": return "浅色模式"; default: return "Modo claro"; }
+                    case "legend.section":
+                        switch (lang) { case "en": return "Stage"; case "pt": return "Etapa"; case "zh": return "阶段"; default: return "Etapa"; }
+                    case "legend.digit":
+                        switch (lang) { case "en": return "Digit produced"; case "pt": return "Dígito obtido"; case "zh": return "得到的数字"; default: return "Dígito obtenido"; }
+                    case "legend.result":
+                        switch (lang) { case "en": return "Result"; case "pt": return "Resultado"; case "zh": return "结果"; default: return "Resultado"; }
+                    case "legend.click":
+                        switch (lang) { case "en": return "· Click a line to mark it"; case "pt": return "· Clique em uma linha para marcá-la"; case "zh": return "· 点击某行进行标记"; default: return "· Haz clic en una línea para marcarla"; }
                     case "button.close":
                         switch (lang) { case "en": return "Close"; case "pt": return "Fechar"; case "zh": return "关闭"; default: return "Cerrar"; }
                     case "help.title":
