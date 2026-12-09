@@ -136,12 +136,10 @@ public class MainApp {
 
         Card convCard = new Card(CARD, BORDER, 16);
         convCard.setLayout(new GridBagLayout());
-        convCard.setBorder(new EmptyBorder(18, 20, 20, 20));
+        convCard.setBorder(new EmptyBorder(16, 20, 18, 20));
         GridBagConstraints c = new GridBagConstraints();
         c.fill = GridBagConstraints.HORIZONTAL;
         c.gridx = 0; c.gridwidth = 3; c.weightx = 1;
-        c.gridy = 0; c.insets = new Insets(0, 0, 2, 0); convCard.add(heading("conv.title"), c);
-        c.gridy = 1; c.insets = new Insets(0, 0, 14, 0); convCard.add(hint("conv.subtitle"), c);
         c.gridy = 2; c.insets = new Insets(0, 0, 4, 0); convCard.add(fieldLabel("label.number"), c);
         c.gridy = 3; c.insets = new Insets(0, 0, 4, 0); convCard.add(inputField, c);
         c.gridy = 4; c.insets = new Insets(0, 0, 12, 0); convCard.add(allowedTopLabel, c);
@@ -190,16 +188,14 @@ public class MainApp {
 
         Card opCard = new Card(CARD, BORDER, 16);
         opCard.setLayout(new GridBagLayout());
-        opCard.setBorder(new EmptyBorder(18, 20, 20, 20));
+        opCard.setBorder(new EmptyBorder(14, 20, 14, 20));
         GridBagConstraints r = new GridBagConstraints();
         r.fill = GridBagConstraints.HORIZONTAL;
         r.gridx = 0; r.gridwidth = 2; r.weightx = 1;
-        r.gridy = 0; r.insets = new Insets(0, 0, 2, 0); opCard.add(heading("op.title"), r);
-        r.gridy = 1; r.insets = new Insets(0, 0, 14, 0); opCard.add(hint("op.subtitle"), r);
         addOperandRows(opCard, r, 2, "label.A", "label.baseA", aField, baseAList, allowedALabel);
         r.gridx = 0; r.gridwidth = 2; r.weightx = 1;
         r.gridy = 5; r.insets = new Insets(0, 0, 4, 0); opCard.add(fieldLabel("label.op"), r);
-        r.gridy = 6; r.insets = new Insets(0, 0, 12, 0); opCard.add(opSegment, r);
+        r.gridy = 6; r.insets = new Insets(0, 0, 6, 0); opCard.add(opSegment, r);
         addOperandRows(opCard, r, 7, "label.B", "label.baseB", bField, baseBList, allowedBLabel);
         r.gridx = 0; r.gridwidth = 1; r.weightx = 0.65; r.gridy = 10; r.insets = new Insets(0, 0, 4, 8);
         opCard.add(fieldLabel("label.resultBase"), r);
@@ -207,7 +203,7 @@ public class MainApp {
         opCard.add(resultBaseList, r);
         r.gridx = 0; r.gridwidth = 2; r.weightx = 1;
         r.gridy = 11; r.insets = new Insets(0, 0, 0, 0); opCard.add(allowedRLabel, r);
-        r.gridy = 12; r.insets = new Insets(16, 0, 12, 0); opCard.add(opBtn, r);
+        r.gridy = 12; r.insets = new Insets(8, 0, 8, 0); opCard.add(opBtn, r);
         r.gridy = 13; r.insets = new Insets(0, 0, 0, 0); opCard.add(opResult, r);
 
         // ---------- Trace card ----------
@@ -248,13 +244,36 @@ public class MainApp {
         traceCard.add(traceHeader, BorderLayout.NORTH);
         traceCard.add(traceScroll, BorderLayout.CENTER);
 
-        // ---------- Body layout: controls on the left, trace on the right ----------
+        // ---------- Body layout: tabbed controls on the left, trace on the right ----------
+        CardLayout tabsLayout = new CardLayout();
         ScrollablePanel leftCol = new ScrollablePanel();
-        leftCol.setLayout(new BoxLayout(leftCol, BoxLayout.Y_AXIS));
+        leftCol.setLayout(tabsLayout);
         leftCol.setOpaque(false);
-        leftCol.add(convCard);
-        leftCol.add(Box.createVerticalStrut(16));
-        leftCol.add(opCard);
+        leftCol.add(topAligned(convCard), "conv");
+        leftCol.add(topAligned(opCard), "op");
+
+        // Tab bar styled like the operator selector
+        Card tabBar = new Card(CARD, BORDER, 14);
+        tabBar.setLayout(new GridLayout(1, 2, 6, 0));
+        tabBar.setBorder(new EmptyBorder(5, 5, 5, 5));
+        ButtonGroup tabGroup = new ButtonGroup();
+        String[][] tabs = {{"conv", "conv.title"}, {"op", "op.title"}};
+        for (String[] tab : tabs) {
+            SegmentButton t = new SegmentButton("");
+            t.outlined = false;
+            t.setFont(uiFont(Font.BOLD, 15));
+            t.setBorder(new EmptyBorder(9, 0, 9, 0));
+            i18n(t, tab[1]);
+            t.setSelected(tab[0].equals("conv"));
+            t.addActionListener(e -> {
+                tabsLayout.show(leftCol, tab[0]);
+                leftCol.revalidate();
+                (tab[0].equals("conv") ? inputField : aField).requestFocusInWindow();
+            });
+            tabGroup.add(t);
+            tabBar.add(t);
+        }
+
         JScrollPane leftScroll = new JScrollPane(leftCol, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         leftScroll.setBorder(null);
         leftScroll.setOpaque(false);
@@ -268,7 +287,11 @@ public class MainApp {
         body.setBorder(new EmptyBorder(18, 18, 18, 18));
         GridBagConstraints b = new GridBagConstraints();
         b.fill = GridBagConstraints.BOTH; b.weighty = 1;
-        b.gridx = 0; b.weightx = 0; body.add(leftScroll, b);
+        JPanel left = new JPanel(new BorderLayout(0, 10));
+        left.setOpaque(false);
+        left.add(tabBar, BorderLayout.NORTH);
+        left.add(leftScroll, BorderLayout.CENTER);
+        b.gridx = 0; b.weightx = 0; body.add(left, b);
         b.gridx = 1; b.weightx = 1; b.insets = new Insets(0, 18, 0, 0); body.add(traceCard, b);
         root.add(body, BorderLayout.CENTER);
 
@@ -431,8 +454,16 @@ public class MainApp {
         r.gridy = row + 1; r.insets = new Insets(0, 0, 4, 8);
         r.gridx = 0; r.weightx = 0.65; card.add(field, r);
         r.gridx = 1; r.weightx = 0.35; r.insets = new Insets(0, 0, 4, 0); card.add(combo, r);
-        r.gridy = row + 2; r.gridx = 0; r.gridwidth = 2; r.weightx = 1; r.insets = new Insets(0, 0, 12, 0);
+        r.gridy = row + 2; r.gridx = 0; r.gridwidth = 2; r.weightx = 1; r.insets = new Insets(0, 0, 6, 0);
         card.add(allowed, r);
+    }
+
+    // Keeps a card at its natural height when CardLayout stretches the tab content
+    private static JPanel topAligned(JComponent card) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.add(card, BorderLayout.NORTH);
+        return p;
     }
 
     private static JComponent buildHeader() {
@@ -633,7 +664,7 @@ public class MainApp {
         ResultBox() {
             super(PRIMARY_SOFT, PRIMARY_LINE, 12);
             setLayout(new BorderLayout(10, 2));
-            setBorder(new EmptyBorder(10, 14, 10, 10));
+            setBorder(new EmptyBorder(8, 14, 8, 10));
             i18n(caption, "result.caption");
             caption.setFont(uiFont(Font.BOLD, 11));
             caption.setForeground(PRIMARY_DARK);
@@ -757,6 +788,9 @@ public class MainApp {
 
     /** Toggle button used as one segment of the operator selector. */
     private static class SegmentButton extends JToggleButton {
+        // Tabs are drawn without outline when not selected
+        private boolean outlined = true;
+
         SegmentButton(String text) {
             super(text);
             setFont(uiFont(Font.BOLD, 18));
@@ -764,7 +798,7 @@ public class MainApp {
             setBorderPainted(false);
             setFocusPainted(false);
             setOpaque(false);
-            setBorder(new EmptyBorder(6, 0, 6, 0));
+            setBorder(new EmptyBorder(4, 0, 4, 0));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addItemListener(e -> setForeground(isSelected() ? Color.WHITE : TEXT));
             setForeground(TEXT);
@@ -777,8 +811,10 @@ public class MainApp {
             RoundRectangle2D shape = new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
             g2.setColor(isSelected() ? PRIMARY : getModel().isRollover() ? HOVER_SOFT : Color.WHITE);
             g2.fill(shape);
-            g2.setColor(isSelected() ? PRIMARY : BORDER);
-            g2.draw(shape);
+            if (outlined || isSelected()) {
+                g2.setColor(isSelected() ? PRIMARY : BORDER);
+                g2.draw(shape);
+            }
             g2.dispose();
             super.paintComponent(g);
         }
@@ -832,6 +868,17 @@ public class MainApp {
 
     /** Panel that follows the viewport width so cards never scroll horizontally. */
     private static class ScrollablePanel extends JPanel implements Scrollable {
+        @Override
+        public Dimension getPreferredSize() {
+            // With CardLayout, size to the visible tab only so a short tab does not scroll
+            if (getLayout() instanceof CardLayout) {
+                for (Component child : getComponents()) {
+                    if (child.isVisible()) return child.getPreferredSize();
+                }
+            }
+            return super.getPreferredSize();
+        }
+
         @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
         @Override public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) { return 16; }
         @Override public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) { return visibleRect.height; }
@@ -867,10 +914,6 @@ public class MainApp {
                         }
                     case "conv.title":
                         switch (lang) { case "en": return "Conversion"; case "pt": return "Conversão"; case "zh": return "进制转换"; default: return "Conversión"; }
-                    case "conv.subtitle":
-                        switch (lang) { case "en": return "Type a number and choose the bases"; case "pt": return "Digite um número e escolha as bases"; case "zh": return "输入数字并选择进制"; default: return "Escribe un número y elige las bases"; }
-                    case "op.subtitle":
-                        switch (lang) { case "en": return "Operate with numbers in different bases"; case "pt": return "Opere com números em bases diferentes"; case "zh": return "对不同进制的数字进行运算"; default: return "Opera con números en bases distintas"; }
                     case "trace.title":
                         switch (lang) { case "en": return "Step-by-step trace"; case "pt": return "Passo a passo"; case "zh": return "逐步过程"; default: return "Traza paso a paso"; }
                     case "trace.subtitle":
