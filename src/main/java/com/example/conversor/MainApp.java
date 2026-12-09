@@ -3,46 +3,99 @@ package main.java.com.example.conversor;
 import javax.swing.*;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicComboBoxUI;
+import javax.swing.plaf.basic.BasicComboPopup;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+import javax.swing.plaf.basic.ComboPopup;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
+import javax.swing.text.JTextComponent;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Arrays;
+import java.util.function.Supplier;
 
 /**
  * Swing GUI to use the Converter and display step-by-step traces.
  */
 public class MainApp {
-    // Palette
-    private static final Color BG = new Color(0xF1F4F9);
-    private static final Color CARD = Color.WHITE;
-    private static final Color BORDER = new Color(0xDCE1EA);
-    private static final Color PRIMARY = new Color(0x3B5BDB);
-    private static final Color PRIMARY_DARK = new Color(0x2B45B0);
-    private static final Color PRIMARY_SOFT = new Color(0xEDF2FF);
-    private static final Color PRIMARY_LINE = new Color(0xC5D0F5);
-    private static final Color HOVER_SOFT = new Color(0xF3F4F6);
-    private static final Color TEXT = new Color(0x1F2937);
-    private static final Color MUTED = new Color(0x6B7280);
-    private static final Color ERROR_FG = new Color(0xC92A2A);
-    private static final Color ERROR_SOFT = new Color(0xFFF0F0);
-    private static final Color ERROR_LINE = new Color(0xF5C2C2);
-    private static final Color TRACE_BG = new Color(0xFAFBFD);
+    // Palette: values are swapped by applyPalette() when switching between light and dark mode
+    private static Color BG, CARD, FIELD_BG, BORDER, PRIMARY, PRIMARY_HOVER, ACCENT_TEXT, PRIMARY_SOFT, PRIMARY_LINE,
+            HOVER_SOFT, TEXT, MUTED, ERROR_FG, ERROR_SOFT, ERROR_LINE, TRACE_BG, SCROLL_THUMB,
+            HEADER_FROM, HEADER_TO, HEADER_SUB;
+    private static final Color ON_PRIMARY = Color.WHITE;
+    private static boolean dark;
 
     // Client property keys used to refresh texts when the language changes
     private static final String I18N = "i18n";
     private static final String I18N_TIP = "i18n.tip";
     private static final String ALLOWED_FOR = "allowed.for";
+    // Client property keys holding a Supplier<Color>, re-applied when the theme changes
+    private static final String THEME_FG = "theme.fg";
+    private static final String THEME_BG = "theme.bg";
 
     private static String lang = "es";
+    private static final String[][] LANGUAGES = {{"es", "Español"}, {"en", "English"}, {"pt", "Português"}, {"zh", "中文"}};
+
+    private static void applyPalette(boolean darkMode) {
+        dark = darkMode;
+        if (dark) {
+            BG = new Color(0x0F1520);
+            CARD = new Color(0x182030);
+            FIELD_BG = new Color(0x111827);
+            BORDER = new Color(0x2D3748);
+            PRIMARY = new Color(0x4C6EF5);
+            PRIMARY_HOVER = new Color(0x3B5BDB);
+            ACCENT_TEXT = new Color(0x91A7FF);
+            PRIMARY_SOFT = new Color(0x1B2440);
+            PRIMARY_LINE = new Color(0x2F3E73);
+            HOVER_SOFT = new Color(0x232D40);
+            TEXT = new Color(0xE5E7EB);
+            MUTED = new Color(0x9AA3B2);
+            ERROR_FG = new Color(0xFF8787);
+            ERROR_SOFT = new Color(0x2F1A20);
+            ERROR_LINE = new Color(0x6B2C35);
+            TRACE_BG = new Color(0x121926);
+            SCROLL_THUMB = new Color(0x3A4558);
+            HEADER_FROM = new Color(0x1F2D6E);
+            HEADER_TO = new Color(0x34489E);
+            HEADER_SUB = new Color(0xB8C4F0);
+        } else {
+            BG = new Color(0xF1F4F9);
+            CARD = Color.WHITE;
+            FIELD_BG = Color.WHITE;
+            BORDER = new Color(0xDCE1EA);
+            PRIMARY = new Color(0x3B5BDB);
+            PRIMARY_HOVER = new Color(0x2B45B0);
+            ACCENT_TEXT = new Color(0x2B45B0);
+            PRIMARY_SOFT = new Color(0xEDF2FF);
+            PRIMARY_LINE = new Color(0xC5D0F5);
+            HOVER_SOFT = new Color(0xF3F4F6);
+            TEXT = new Color(0x1F2937);
+            MUTED = new Color(0x6B7280);
+            ERROR_FG = new Color(0xC92A2A);
+            ERROR_SOFT = new Color(0xFFF0F0);
+            ERROR_LINE = new Color(0xF5C2C2);
+            TRACE_BG = new Color(0xFAFBFD);
+            SCROLL_THUMB = new Color(0xC9CFDA);
+            HEADER_FROM = new Color(0x364FC7);
+            HEADER_TO = new Color(0x5C7CFA);
+            HEADER_SUB = new Color(0xDBE4FF);
+        }
+        UIManager.put("ToolTip.background", CARD);
+        UIManager.put("ToolTip.foreground", TEXT);
+        UIManager.put("ToolTip.border", new LineRoleBorder());
+    }
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> createAndShow());
@@ -74,6 +127,7 @@ public class MainApp {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignore) {}
         UIManager.put("ToolTip.font", uiFont(Font.PLAIN, 12));
+        applyPalette("dark".equals(Config.loadTheme()));
 
         JFrame frame = new JFrame(messages("title", lang));
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -81,42 +135,13 @@ public class MainApp {
         // Start maximized by default
         frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
 
-        // Menu bar with language selection and help
-        JMenuBar menuBar = new JMenuBar();
-        JMenu langMenu = new JMenu();
-        i18n(langMenu, "menu.language");
-        ButtonGroup langGroup = new ButtonGroup();
-        String[][] languages = {{"es", "Español"}, {"en", "English"}, {"pt", "Português"}, {"zh", "中文"}};
-        for (String[] l : languages) {
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(l[1], l[0].equals(lang));
-            item.addActionListener(e -> { lang = l[0]; Config.saveLanguage(l[0]); applyLanguage(frame); });
-            langGroup.add(item);
-            langMenu.add(item);
-        }
-        JMenu helpMenu = new JMenu();
-        i18n(helpMenu, "menu.help");
-        JMenuItem about = new JMenuItem();
-        i18n(about, "menu.howto");
-        helpMenu.add(about);
-        menuBar.add(langMenu);
-        menuBar.add(helpMenu);
-        frame.setJMenuBar(menuBar);
-
-        about.addActionListener(e -> {
-            JTextArea ta = new JTextArea(messages("help.text", lang));
-            ta.setEditable(false);
-            ta.setWrapStyleWord(true);
-            ta.setLineWrap(true);
-            ta.setFont(uiFont(Font.PLAIN, 13));
-            ta.setBorder(new EmptyBorder(8, 8, 8, 8));
-            JScrollPane sp = new JScrollPane(ta);
-            sp.setPreferredSize(new Dimension(520, 340));
-            JOptionPane.showMessageDialog(frame, sp, messages("help.title", lang), JOptionPane.INFORMATION_MESSAGE);
+        JPanel root = bg(new JPanel(new BorderLayout()), () -> BG);
+        root.add(buildHeader(frame), BorderLayout.NORTH);
+        // F1 opens the help dialog
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("F1"), "help");
+        root.getActionMap().put("help", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { showHelp(frame); }
         });
-
-        JPanel root = new JPanel(new BorderLayout());
-        root.setBackground(BG);
-        root.add(buildHeader(), BorderLayout.NORTH);
 
         // ---------- Conversion card ----------
         JTextField inputField = styledField();
@@ -134,7 +159,7 @@ public class MainApp {
         i18n(convertBtn, "button.convert");
         ResultBox convResult = new ResultBox();
 
-        Card convCard = new Card(CARD, BORDER, 16);
+        Card convCard = new Card(() -> CARD, () -> BORDER, 16);
         convCard.setLayout(new GridBagLayout());
         convCard.setBorder(new EmptyBorder(16, 20, 18, 20));
         GridBagConstraints c = new GridBagConstraints();
@@ -186,7 +211,7 @@ public class MainApp {
         i18n(opBtn, "button.calc");
         ResultBox opResult = new ResultBox();
 
-        Card opCard = new Card(CARD, BORDER, 16);
+        Card opCard = new Card(() -> CARD, () -> BORDER, 16);
         opCard.setLayout(new GridBagLayout());
         opCard.setBorder(new EmptyBorder(14, 20, 14, 20));
         GridBagConstraints r = new GridBagConstraints();
@@ -210,12 +235,15 @@ public class MainApp {
         JTextArea traceArea = new JTextArea();
         traceArea.setEditable(false);
         traceArea.setFont(codeFont(Font.PLAIN, 14));
-        traceArea.setForeground(TEXT);
-        traceArea.setBackground(TRACE_BG);
+        fg(traceArea, () -> TEXT);
+        bg(traceArea, () -> TRACE_BG);
+        styleText(traceArea);
         traceArea.setMargin(new Insets(14, 16, 14, 16));
-        JScrollPane traceScroll = new JScrollPane(traceArea);
-        traceScroll.setBorder(BorderFactory.createLineBorder(BORDER));
-        traceScroll.getViewport().setBackground(TRACE_BG);
+        JScrollPane traceScroll = bg(new JScrollPane(traceArea), () -> TRACE_BG);
+        traceScroll.setBorder(new LineRoleBorder());
+        bg(traceScroll.getViewport(), () -> TRACE_BG);
+        traceScroll.getVerticalScrollBar().setUI(new ThemedScrollBarUI(null));
+        traceScroll.getHorizontalScrollBar().setUI(new ThemedScrollBarUI(null));
 
         FlatButton copyTraceBtn = FlatButton.secondary();
         i18n(copyTraceBtn, "button.copy");
@@ -238,7 +266,7 @@ public class MainApp {
         traceHeader.add(traceButtons, BorderLayout.EAST);
         traceHeader.setBorder(new EmptyBorder(0, 0, 14, 0));
 
-        Card traceCard = new Card(CARD, BORDER, 16);
+        Card traceCard = new Card(() -> CARD, () -> BORDER, 16);
         traceCard.setLayout(new BorderLayout());
         traceCard.setBorder(new EmptyBorder(18, 20, 20, 20));
         traceCard.add(traceHeader, BorderLayout.NORTH);
@@ -253,7 +281,7 @@ public class MainApp {
         leftCol.add(topAligned(opCard), "op");
 
         // Tab bar styled like the operator selector
-        Card tabBar = new Card(CARD, BORDER, 14);
+        Card tabBar = new Card(() -> CARD, () -> BORDER, 14);
         tabBar.setLayout(new GridLayout(1, 2, 6, 0));
         tabBar.setBorder(new EmptyBorder(5, 5, 5, 5));
         ButtonGroup tabGroup = new ButtonGroup();
@@ -279,11 +307,12 @@ public class MainApp {
         leftScroll.setOpaque(false);
         leftScroll.getViewport().setOpaque(false);
         leftScroll.getVerticalScrollBar().setUnitIncrement(16);
+        leftScroll.getVerticalScrollBar().setUI(new ThemedScrollBarUI(null));
         leftScroll.setPreferredSize(new Dimension(470, 100));
         leftScroll.setMinimumSize(new Dimension(470, 100));
 
         JPanel body = new JPanel(new GridBagLayout());
-        body.setBackground(BG);
+        bg(body, () -> BG);
         body.setBorder(new EmptyBorder(18, 18, 18, 18));
         GridBagConstraints b = new GridBagConstraints();
         b.fill = GridBagConstraints.BOTH; b.weighty = 1;
@@ -466,69 +495,164 @@ public class MainApp {
         return p;
     }
 
-    private static JComponent buildHeader() {
+    // Header with title plus language, help and theme controls (replaces the native menu bar,
+    // which cannot follow the dark palette)
+    private static JComponent buildHeader(JFrame frame) {
         JPanel header = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
-                g2.setPaint(new GradientPaint(0, 0, new Color(0x364FC7), getWidth(), 0, new Color(0x5C7CFA)));
+                g2.setPaint(new GradientPaint(0, 0, HEADER_FROM, getWidth(), 0, HEADER_TO));
                 g2.fillRect(0, 0, getWidth(), getHeight());
                 g2.dispose();
             }
         };
         header.setBorder(new EmptyBorder(14, 24, 14, 24));
-        JLabel title = new JLabel();
+        JLabel title = fg(new JLabel(), () -> ON_PRIMARY);
         i18n(title, "title");
         title.setFont(uiFont(Font.BOLD, 22));
-        title.setForeground(Color.WHITE);
-        JLabel subtitle = new JLabel();
+        JLabel subtitle = fg(new JLabel(), () -> HEADER_SUB);
         i18n(subtitle, "app.subtitle");
         subtitle.setFont(uiFont(Font.PLAIN, 14));
-        subtitle.setForeground(new Color(0xDBE4FF));
         JPanel titles = new JPanel(new GridLayout(2, 1, 0, 2));
         titles.setOpaque(false);
         titles.add(title);
         titles.add(subtitle);
         header.add(titles, BorderLayout.CENTER);
+
+        FlatButton langBtn = FlatButton.onHeader();
+        langBtn.setText(languageName(lang));
+        langBtn.setIcon(new ChevronIcon(() -> ON_PRIMARY));
+        langBtn.setHorizontalTextPosition(SwingConstants.LEADING);
+        langBtn.setIconTextGap(8);
+        i18nTip(langBtn, "menu.language");
+        langBtn.addActionListener(e -> showLanguagePopup(frame, langBtn));
+
+        FlatButton helpBtn = FlatButton.onHeader();
+        i18n(helpBtn, "menu.help");
+        i18nTip(helpBtn, "tip.help");
+        helpBtn.addActionListener(e -> showHelp(frame));
+
+        FlatButton themeBtn = FlatButton.onHeader();
+        themeBtn.setIcon(new ThemeIcon());
+        themeBtn.setBorder(new EmptyBorder(7, 10, 7, 10));
+        i18nTip(themeBtn, dark ? "tip.light" : "tip.dark");
+        themeBtn.addActionListener(e -> {
+            applyPalette(!dark);
+            Config.saveTheme(dark ? "dark" : "light");
+            i18nTip(themeBtn, dark ? "tip.light" : "tip.dark");
+            restyle(frame.getContentPane());
+            applyTexts(themeBtn);
+        });
+
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        controls.setOpaque(false);
+        controls.add(langBtn);
+        controls.add(helpBtn);
+        controls.add(themeBtn);
+        JPanel controlsWrap = new JPanel(new GridBagLayout());
+        controlsWrap.setOpaque(false);
+        controlsWrap.add(controls);
+        header.add(controlsWrap, BorderLayout.EAST);
         return header;
     }
 
+    private static String languageName(String code) {
+        for (String[] l : LANGUAGES) if (l[0].equals(code)) return l[1];
+        return code;
+    }
+
+    // Themed dropdown with the available languages, shown under the header button
+    private static void showLanguagePopup(JFrame frame, FlatButton langBtn) {
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBorder(new LineRoleBorder());
+        JPanel list = bg(new JPanel(new GridLayout(LANGUAGES.length, 1, 0, 4)), () -> CARD);
+        list.setBorder(new EmptyBorder(6, 6, 6, 6));
+        ButtonGroup group = new ButtonGroup();
+        for (String[] l : LANGUAGES) {
+            SegmentButton item = new SegmentButton(l[1]);
+            item.outlined = false;
+            item.setFont(uiFont(Font.PLAIN, 14));
+            item.setHorizontalAlignment(SwingConstants.LEFT);
+            item.setBorder(new EmptyBorder(8, 14, 8, 28));
+            item.setSelected(l[0].equals(lang));
+            item.addActionListener(e -> {
+                popup.setVisible(false);
+                lang = l[0];
+                Config.saveLanguage(l[0]);
+                langBtn.setText(l[1]);
+                applyLanguage(frame);
+            });
+            group.add(item);
+            list.add(item);
+        }
+        // Extra width so names are never truncated, and at least as wide as the button
+        Dimension size = list.getPreferredSize();
+        list.setPreferredSize(new Dimension(Math.max(size.width + 16, langBtn.getWidth()), size.height));
+        popup.add(list);
+        popup.show(langBtn, 0, langBtn.getHeight() + 4);
+    }
+
+    private static void showHelp(JFrame frame) {
+        JDialog dialog = new JDialog(frame, messages("help.title", lang), true);
+        JTextArea ta = new JTextArea(messages("help.text", lang));
+        ta.setEditable(false);
+        ta.setWrapStyleWord(true);
+        ta.setLineWrap(true);
+        ta.setFont(uiFont(Font.PLAIN, 14));
+        fg(ta, () -> TEXT);
+        bg(ta, () -> CARD);
+        styleText(ta);
+        JScrollPane sp = bg(new JScrollPane(ta), () -> CARD);
+        sp.setBorder(null);
+        sp.getVerticalScrollBar().setUI(new ThemedScrollBarUI(null));
+        FlatButton close = FlatButton.primary();
+        close.setText(messages("button.close", lang));
+        close.addActionListener(e -> dialog.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        buttons.setOpaque(false);
+        buttons.add(close);
+        JPanel content = bg(new JPanel(new BorderLayout(0, 16)), () -> CARD);
+        content.setBorder(new EmptyBorder(20, 22, 18, 22));
+        content.add(sp, BorderLayout.CENTER);
+        content.add(buttons, BorderLayout.SOUTH);
+        dialog.setContentPane(content);
+        dialog.getRootPane().setDefaultButton(close);
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+                KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.setSize(600, 460);
+        dialog.setLocationRelativeTo(frame);
+        dialog.setVisible(true);
+    }
+
     private static JLabel heading(String key) {
-        JLabel l = new JLabel();
+        JLabel l = fg(new JLabel(), () -> TEXT);
         i18n(l, key);
         l.setFont(uiFont(Font.BOLD, 18));
-        l.setForeground(TEXT);
         return l;
     }
 
     private static JLabel fieldLabel(String key) {
-        JLabel l = new JLabel();
+        JLabel l = fg(new JLabel(), () -> TEXT);
         i18n(l, key);
         l.setFont(uiFont(Font.BOLD, 13));
-        l.setForeground(TEXT);
         return l;
     }
 
     private static JLabel hint(String key) {
-        JLabel l = new JLabel();
+        JLabel l = fg(new JLabel(), () -> MUTED);
         i18n(l, key);
         l.setFont(uiFont(Font.PLAIN, 12));
-        l.setForeground(MUTED);
         return l;
     }
 
     private static JTextField styledField() {
-        JTextField f = new JTextField();
+        JTextField f = new RoundField();
         f.setFont(codeFont(Font.PLAIN, 17));
-        f.setForeground(TEXT);
-        f.setBackground(Color.WHITE);
-        f.setCaretColor(PRIMARY);
+        fg(f, () -> TEXT);
+        bg(f, () -> FIELD_BG);
+        styleText(f);
         f.setBorder(new RoundBorder());
-        // Repaint so the border reflects the focus state
-        f.addFocusListener(new FocusAdapter() {
-            @Override public void focusGained(FocusEvent e) { f.repaint(); }
-            @Override public void focusLost(FocusEvent e) { f.repaint(); }
-        });
         return f;
     }
 
@@ -536,11 +660,18 @@ public class MainApp {
         Integer[] bases = new Integer[35];
         for (int i = 0; i < 35; i++) bases[i] = i + 2;
         JComboBox<Integer> combo = new JComboBox<>(bases);
+        // Custom UI first: installing a UI resets opacity and border
+        combo.setUI(new ThemedComboUI());
+        combo.setOpaque(false);
+        combo.setBorder(new RoundBorder());
         combo.setEditable(false);
         combo.setSelectedItem(selectedBase);
         combo.setMaximumRowCount(14);
         combo.setFont(uiFont(Font.PLAIN, 14));
-        combo.setPreferredSize(new Dimension(120, 38));
+        fg(combo, () -> TEXT);
+        bg(combo, () -> FIELD_BG);
+        combo.setPreferredSize(new Dimension(120, 40));
+        combo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         combo.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
@@ -550,11 +681,50 @@ public class MainApp {
                     String name = messages("base." + base, lang);
                     lbl.setText(name.startsWith("base.") ? baseDisplay(base) : baseDisplay(base) + " \u00B7 " + name);
                 }
-                lbl.setBorder(new EmptyBorder(4, 8, 4, 8));
+                // index -1 is the value shown in the closed combo, padded by the combo border
+                lbl.setOpaque(index >= 0);
+                lbl.setBackground(isSelected ? PRIMARY : FIELD_BG);
+                lbl.setForeground(isSelected ? ON_PRIMARY : TEXT);
+                lbl.setBorder(index >= 0 ? new EmptyBorder(6, 10, 6, 10) : new EmptyBorder(0, 0, 0, 0));
                 return lbl;
             }
         });
         return combo;
+    }
+
+    private static <T extends JComponent> T fg(T c, Supplier<Color> color) {
+        c.putClientProperty(THEME_FG, color);
+        c.setForeground(color.get());
+        return c;
+    }
+
+    private static <T extends JComponent> T bg(T c, Supplier<Color> color) {
+        c.putClientProperty(THEME_BG, color);
+        c.setBackground(color.get());
+        return c;
+    }
+
+    private static void styleText(JTextComponent t) {
+        t.setCaretColor(PRIMARY);
+        t.setSelectionColor(PRIMARY_LINE);
+        t.setSelectedTextColor(TEXT);
+    }
+
+    // Re-apply themed colors after switching between light and dark mode
+    @SuppressWarnings("unchecked")
+    private static void restyle(Component comp) {
+        if (comp instanceof JComponent) {
+            JComponent jc = (JComponent) comp;
+            Object f = jc.getClientProperty(THEME_FG);
+            if (f instanceof Supplier) jc.setForeground(((Supplier<Color>) f).get());
+            Object b = jc.getClientProperty(THEME_BG);
+            if (b instanceof Supplier) jc.setBackground(((Supplier<Color>) b).get());
+            if (jc instanceof JTextComponent) styleText((JTextComponent) jc);
+        }
+        if (comp instanceof Container) {
+            for (Component child : ((Container) comp).getComponents()) restyle(child);
+        }
+        comp.repaint();
     }
 
     private static void i18n(JComponent c, String key) { c.putClientProperty(I18N, key); }
@@ -569,7 +739,6 @@ public class MainApp {
     // Update UI texts according to the current language
     private static void applyLanguage(JFrame frame) {
         frame.setTitle(messages("title", lang));
-        applyTexts(frame.getJMenuBar());
         applyTexts(frame.getContentPane());
         frame.getContentPane().revalidate();
         frame.getContentPane().repaint();
@@ -594,9 +763,6 @@ public class MainApp {
             if (tip != null) jc.setToolTipText(messages((String) tip, lang));
             if (jc instanceof JComboBox) jc.repaint();
         }
-        if (comp instanceof JMenu) {
-            for (Component child : ((JMenu) comp).getMenuComponents()) applyTexts(child);
-        }
         if (comp instanceof Container) {
             for (Component child : ((Container) comp).getComponents()) applyTexts(child);
         }
@@ -615,18 +781,18 @@ public class MainApp {
 
     /** Panel painted as a rounded rectangle with an optional outline. */
     private static class Card extends JPanel {
-        private Color fill;
-        private Color line;
+        private Supplier<Color> fill;
+        private Supplier<Color> line;
         private final int arc;
 
-        Card(Color fill, Color line, int arc) {
+        Card(Supplier<Color> fill, Supplier<Color> line, int arc) {
             this.fill = fill;
             this.line = line;
             this.arc = arc;
             setOpaque(false);
         }
 
-        void setColors(Color fill, Color line) {
+        void setColors(Supplier<Color> fill, Supplier<Color> line) {
             this.fill = fill;
             this.line = line;
             repaint();
@@ -642,10 +808,10 @@ public class MainApp {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(fill);
+            g2.setColor(fill.get());
             g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, arc, arc));
             if (line != null) {
-                g2.setColor(line);
+                g2.setColor(line.get());
                 g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, arc, arc));
             }
             g2.dispose();
@@ -662,17 +828,18 @@ public class MainApp {
         private String result;
 
         ResultBox() {
-            super(PRIMARY_SOFT, PRIMARY_LINE, 12);
+            super(() -> PRIMARY_SOFT, () -> PRIMARY_LINE, 12);
             setLayout(new BorderLayout(10, 2));
             setBorder(new EmptyBorder(8, 14, 8, 10));
             i18n(caption, "result.caption");
             caption.setFont(uiFont(Font.BOLD, 11));
-            caption.setForeground(PRIMARY_DARK);
+            fg(caption, () -> ACCENT_TEXT);
             value.setEditable(false);
             value.setOpaque(false);
             value.setBorder(null);
+            styleText(value);
             baseTag.setFont(uiFont(Font.PLAIN, 12));
-            baseTag.setForeground(MUTED);
+            fg(baseTag, () -> MUTED);
             i18n(copyBtn, "button.copy");
             copyBtn.setEnabled(false);
             copyBtn.addActionListener(e -> copyToClipboard(result));
@@ -697,9 +864,9 @@ public class MainApp {
 
         void clear() {
             result = null;
-            setColors(PRIMARY_SOFT, PRIMARY_LINE);
+            setColors(() -> PRIMARY_SOFT, () -> PRIMARY_LINE);
             value.setFont(codeFont(Font.BOLD, 22));
-            value.setForeground(MUTED);
+            fg(value, () -> MUTED);
             value.setText("\u2014");
             baseTag.setText("");
             copyBtn.setEnabled(false);
@@ -707,9 +874,9 @@ public class MainApp {
 
         void showResult(String res, int base) {
             result = res;
-            setColors(PRIMARY_SOFT, PRIMARY_LINE);
+            setColors(() -> PRIMARY_SOFT, () -> PRIMARY_LINE);
             value.setFont(codeFont(Font.BOLD, 22));
-            value.setForeground(PRIMARY_DARK);
+            fg(value, () -> ACCENT_TEXT);
             value.setText(res);
             value.setCaretPosition(0);
             baseTag.setText("base " + base);
@@ -718,9 +885,9 @@ public class MainApp {
 
         void showError(String msg) {
             result = null;
-            setColors(ERROR_SOFT, ERROR_LINE);
+            setColors(() -> ERROR_SOFT, () -> ERROR_LINE);
             value.setFont(uiFont(Font.PLAIN, 14));
-            value.setForeground(ERROR_FG);
+            fg(value, () -> ERROR_FG);
             value.setText(msg);
             value.setCaretPosition(0);
             baseTag.setText("");
@@ -730,30 +897,39 @@ public class MainApp {
 
     /** Flat rounded button with hover feedback. */
     private static class FlatButton extends JButton {
-        private final Color bg;
-        private final Color bgHover;
-        private final Color line;
+        private final Supplier<Color> bg;
+        private final Supplier<Color> bgHover;
+        private final Supplier<Color> line;
         private boolean hover;
 
         static FlatButton primary() {
-            FlatButton b = new FlatButton(PRIMARY, PRIMARY_DARK, null, Color.WHITE);
+            FlatButton b = new FlatButton(() -> PRIMARY, () -> PRIMARY_HOVER, null, () -> ON_PRIMARY);
             b.setFont(uiFont(Font.BOLD, 15));
             b.setBorder(new EmptyBorder(11, 18, 11, 18));
             return b;
         }
 
         static FlatButton secondary() {
-            FlatButton b = new FlatButton(Color.WHITE, HOVER_SOFT, BORDER, TEXT);
+            FlatButton b = new FlatButton(() -> CARD, () -> HOVER_SOFT, () -> BORDER, () -> TEXT);
             b.setFont(uiFont(Font.PLAIN, 13));
             b.setBorder(new EmptyBorder(7, 14, 7, 14));
             return b;
         }
 
-        FlatButton(Color bg, Color bgHover, Color line, Color fg) {
+        // Translucent white button for the gradient header
+        static FlatButton onHeader() {
+            FlatButton b = new FlatButton(() -> new Color(255, 255, 255, 36), () -> new Color(255, 255, 255, 64),
+                    () -> new Color(255, 255, 255, 80), () -> ON_PRIMARY);
+            b.setFont(uiFont(Font.BOLD, 13));
+            b.setBorder(new EmptyBorder(7, 14, 7, 14));
+            return b;
+        }
+
+        FlatButton(Supplier<Color> bg, Supplier<Color> bgHover, Supplier<Color> line, Supplier<Color> fg) {
             this.bg = bg;
             this.bgHover = bgHover;
             this.line = line;
-            setForeground(fg);
+            fg(this, fg);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -769,11 +945,11 @@ public class MainApp {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            Color fill = !isEnabled() ? HOVER_SOFT : (getModel().isPressed() || hover) ? bgHover : bg;
+            Color fill = !isEnabled() ? HOVER_SOFT : (getModel().isPressed() || hover) ? bgHover.get() : bg.get();
             g2.setColor(fill);
             g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
             if (line != null) {
-                g2.setColor(line);
+                g2.setColor(line.get());
                 g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
             }
             if (isFocusOwner()) {
@@ -800,8 +976,8 @@ public class MainApp {
             setOpaque(false);
             setBorder(new EmptyBorder(4, 0, 4, 0));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            addItemListener(e -> setForeground(isSelected() ? Color.WHITE : TEXT));
-            setForeground(TEXT);
+            fg(this, () -> isSelected() ? ON_PRIMARY : TEXT);
+            addItemListener(e -> restyle(this));
         }
 
         @Override
@@ -809,7 +985,7 @@ public class MainApp {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             RoundRectangle2D shape = new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-            g2.setColor(isSelected() ? PRIMARY : getModel().isRollover() ? HOVER_SOFT : Color.WHITE);
+            g2.setColor(isSelected() ? PRIMARY : getModel().isRollover() ? HOVER_SOFT : CARD);
             g2.fill(shape);
             if (outlined || isSelected()) {
                 g2.setColor(isSelected() ? PRIMARY : BORDER);
@@ -841,6 +1017,197 @@ public class MainApp {
             insets.set(8, 12, 8, 12);
             return insets;
         }
+    }
+
+    /** Text field with a rounded background so its corners blend with the card. */
+    private static class RoundField extends JTextField {
+        RoundField() {
+            setOpaque(false);
+            // Repaint so the border reflects the focus state
+            addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent e) { repaint(); }
+                @Override public void focusLost(FocusEvent e) { repaint(); }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(getBackground());
+            g2.fill(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    /** One-pixel border in the current palette's border color. */
+    private static class LineRoleBorder extends AbstractBorder {
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            g.setColor(BORDER);
+            g.drawRect(x, y, width - 1, height - 1);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) { return new Insets(1, 1, 1, 1); }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets insets) {
+            insets.set(1, 1, 1, 1);
+            return insets;
+        }
+    }
+
+    /** Combo box UI that follows the palette (the Windows look ignores custom colors). */
+    private static class ThemedComboUI extends BasicComboBoxUI {
+        @Override
+        protected JButton createArrowButton() {
+            JButton b = new JButton(new ChevronIcon(() -> MUTED));
+            b.setContentAreaFilled(false);
+            b.setBorderPainted(false);
+            b.setFocusPainted(false);
+            b.setOpaque(false);
+            b.setBorder(new EmptyBorder(0, 0, 0, 0));
+            return b;
+        }
+
+        @Override
+        protected ComboPopup createPopup() {
+            BasicComboPopup popup = new BasicComboPopup(comboBox) {
+                @Override
+                protected JScrollPane createScroller() {
+                    JScrollPane sp = super.createScroller();
+                    sp.getVerticalScrollBar().setUI(new ThemedScrollBarUI(() -> FIELD_BG));
+                    return sp;
+                }
+            };
+            popup.setBorder(new LineRoleBorder());
+            return popup;
+        }
+
+        @Override
+        public void paint(Graphics g, JComponent c) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(c.getBackground());
+            g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth() - 1, c.getHeight() - 1, 10, 10));
+            g2.dispose();
+            super.paint(g, c);
+        }
+
+        @Override
+        public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
+            // background already painted with rounded corners in paint()
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void paintCurrentValue(Graphics g, Rectangle bounds, boolean hasFocus) {
+            // Always draw the closed value with normal colors; focus is shown by the border
+            Component c = comboBox.getRenderer().getListCellRendererComponent(listBox, comboBox.getSelectedItem(), -1, false, false);
+            c.setFont(comboBox.getFont());
+            c.setForeground(comboBox.getForeground());
+            if (c instanceof JComponent) ((JComponent) c).setOpaque(false);
+            currentValuePane.paintComponent(g, c, comboBox, bounds.x, bounds.y, bounds.width, bounds.height, false);
+        }
+    }
+
+    /** Thin scrollbar with a rounded thumb and no arrow buttons. */
+    private static class ThemedScrollBarUI extends BasicScrollBarUI {
+        private final Supplier<Color> track;
+
+        ThemedScrollBarUI(Supplier<Color> track) { this.track = track; }
+
+        @Override
+        public void installUI(JComponent c) {
+            super.installUI(c);
+            c.setOpaque(false);
+        }
+
+        @Override protected JButton createDecreaseButton(int orientation) { return emptyButton(); }
+        @Override protected JButton createIncreaseButton(int orientation) { return emptyButton(); }
+
+        private static JButton emptyButton() {
+            JButton b = new JButton();
+            Dimension zero = new Dimension(0, 0);
+            b.setPreferredSize(zero);
+            b.setMinimumSize(zero);
+            b.setMaximumSize(zero);
+            return b;
+        }
+
+        @Override
+        public Dimension getPreferredSize(JComponent c) {
+            return scrollbar.getOrientation() == JScrollBar.VERTICAL ? new Dimension(10, 48) : new Dimension(48, 10);
+        }
+
+        @Override
+        protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
+            if (track == null) return;
+            g.setColor(track.get());
+            g.fillRect(r.x, r.y, r.width, r.height);
+        }
+
+        @Override
+        protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
+            if (r.isEmpty() || !scrollbar.isEnabled()) return;
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(isThumbRollover() || isDragging ? MUTED : SCROLL_THUMB);
+            g2.fill(new RoundRectangle2D.Float(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 6, 6));
+            g2.dispose();
+        }
+    }
+
+    /** Small downward chevron used by combo boxes and the language button. */
+    private static class ChevronIcon implements Icon {
+        private final Supplier<Color> color;
+
+        ChevronIcon(Supplier<Color> color) { this.color = color; }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color.get());
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            Path2D p = new Path2D.Float();
+            p.moveTo(x + 1, y + 1); p.lineTo(x + 6, y + 6); p.lineTo(x + 11, y + 1);
+            g2.draw(p);
+            g2.dispose();
+        }
+
+        @Override public int getIconWidth() { return 12; }
+        @Override public int getIconHeight() { return 8; }
+    }
+
+    /** Moon in light mode (switch to dark), sun in dark mode (switch to light). */
+    private static class ThemeIcon implements Icon {
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(ON_PRIMARY);
+            if (dark) {
+                g2.fill(new Ellipse2D.Float(x + 5, y + 5, 8, 8));
+                g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI / 4 * i;
+                    double cx = x + 9, cy = y + 9;
+                    g2.draw(new java.awt.geom.Line2D.Double(cx + Math.cos(a) * 6.5, cy + Math.sin(a) * 6.5,
+                            cx + Math.cos(a) * 8.5, cy + Math.sin(a) * 8.5));
+                }
+            } else {
+                Area moon = new Area(new Ellipse2D.Float(x + 2, y + 2, 14, 14));
+                moon.subtract(new Area(new Ellipse2D.Float(x + 7, y - 1, 13, 13)));
+                g2.fill(moon);
+            }
+            g2.dispose();
+        }
+
+        @Override public int getIconWidth() { return 18; }
+        @Override public int getIconHeight() { return 18; }
     }
 
     /** Two opposite arrows, drawn so it does not depend on font glyph coverage. */
@@ -897,8 +1264,14 @@ public class MainApp {
                         switch (lang) { case "en": return "Language"; case "pt": return "Idioma"; case "zh": return "语言"; default: return "Idioma"; }
                     case "menu.help":
                         switch (lang) { case "en": return "Help"; case "pt": return "Ajuda"; case "zh": return "帮助"; default: return "Ayuda"; }
-                    case "menu.howto":
-                        switch (lang) { case "en": return "How to use"; case "pt": return "Como usar"; case "zh": return "使用说明"; default: return "Cómo usar"; }
+                    case "tip.help":
+                        switch (lang) { case "en": return "How to use (F1)"; case "pt": return "Como usar (F1)"; case "zh": return "使用说明 (F1)"; default: return "Cómo usar (F1)"; }
+                    case "tip.dark":
+                        switch (lang) { case "en": return "Dark mode"; case "pt": return "Modo escuro"; case "zh": return "深色模式"; default: return "Modo oscuro"; }
+                    case "tip.light":
+                        switch (lang) { case "en": return "Light mode"; case "pt": return "Modo claro"; case "zh": return "浅色模式"; default: return "Modo claro"; }
+                    case "button.close":
+                        switch (lang) { case "en": return "Close"; case "pt": return "Fechar"; case "zh": return "关闭"; default: return "Cerrar"; }
                     case "help.title":
                         switch (lang) { case "en": return "Help - Converter"; case "pt": return "Ajuda - Conversor"; case "zh": return "帮助 - 转换器"; default: return "Ayuda - Conversor"; }
                             case "help.text":
