@@ -25,10 +25,10 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
   - los **resultados** en verde, y el resultado final destacado.
 
   Al hacer clic en una línea queda marcada, para seguir el cálculo con más facilidad.
-- **Modo paso a paso**: la traza puede revelarse línea por línea, manualmente o en reproducción automática, con un contador "Paso N de M".
+- **Modo paso a paso**: la traza puede revelarse línea por línea, manualmente o en reproducción automática a velocidad ajustable (0.5×, 1×, 2× o 4×), con un contador "Paso N de M".
 - **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
 - **Historial** de las últimas 50 conversiones y operaciones, con su hora. Al hacer clic en una entrada se repite el cálculo.
-- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
+- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, la velocidad de reproducción, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
 - **Interfaz moderna**:
   - Pestañas para Conversión, Operaciones e Historial, con la traza siempre visible a la derecha.
   - El resultado aparece en la propia tarjeta, con botón para copiarlo.
@@ -126,6 +126,8 @@ Tras convertir o calcular se ve la traza completa. Con los controles bajo la tra
 | ▶ | → | Paso siguiente |
 | Ver todo | Fin | Mostrar la traza completa |
 
+Con el selector **Velocidad** (0.5×, 1×, 2×, 4×) eliges cuánto tarda cada paso en la reproducción automática: 1× equivale a 0.9 s por paso. El cambio se aplica al instante, incluso durante la reproducción, y la velocidad elegida se recuerda entre sesiones.
+
 ## Precisión y límites
 
 - La parte fraccionaria se convierte con hasta 20 dígitos en la base destino (ajustable en el código).
@@ -134,7 +136,6 @@ Tras convertir o calcular se ve la traza completa. Con los controles bajo la tra
 ## Mejoras futuras
 
 - Permitir configurar el número máximo de dígitos fraccionarios.
-- Permitir ajustar la velocidad de la reproducción paso a paso.
 - Detectar y representar fracciones periódicas.
 
 ## Licencia

@@ -4,11 +4,13 @@ import com.example.conversor.i18n.Messages;
 import com.example.conversor.ui.components.Card;
 import com.example.conversor.ui.components.FlatButton;
 import com.example.conversor.ui.components.LineRoleBorder;
+import com.example.conversor.ui.components.SegmentButton;
 import com.example.conversor.ui.components.ThemedScrollBarUI;
 import com.example.conversor.ui.icons.StepIcon;
 import com.example.conversor.ui.support.Fonts;
 import com.example.conversor.ui.support.Texts;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -20,6 +22,10 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.example.conversor.ui.components.Widgets.*;
 import static com.example.conversor.ui.support.Palette.*;
@@ -31,6 +37,13 @@ import static com.example.conversor.ui.support.Themes.styleText;
  * Card with the trace viewer: copy/clear buttons, step-through controls and the color legend.
  */
 public class TracePanel extends Card {
+    // Playback speeds and the delay between steps, in milliseconds
+    private static final String[] SPEEDS = {"0.5", "1", "2", "4"};
+    private static final String DEFAULT_SPEED = "1";
+    private static final int NORMAL_DELAY = 900;
+    // Space kept for the step counter before the speed selector moves to its own row
+    private static final int MIN_COUNTER_WIDTH = 200;
+
     private final TracePane traceArea = new TracePane();
 
     private final FlatButton firstBtn = iconButton(new StepIcon(StepIcon.Kind.FIRST), "tip.first");
@@ -40,7 +53,9 @@ public class TracePanel extends Card {
     private final FlatButton nextBtn = iconButton(new StepIcon(StepIcon.Kind.NEXT), "tip.next");
     private final FlatButton allBtn = FlatButton.secondary();
     private final JLabel stepLabel = fg(new JLabel(), () -> MUTED);
-    private final Timer playTimer = new Timer(900, null);
+    private final Timer playTimer = new Timer(NORMAL_DELAY, null);
+    private final Map<String, SegmentButton> speedButtons = new LinkedHashMap<>();
+    private String speed = DEFAULT_SPEED;
 
     public TracePanel() {
         super(() -> CARD, () -> BORDER, 16);
@@ -70,6 +85,24 @@ public class TracePanel extends Card {
 
     /** Shows a new trace (or an error message) in full. */
     public void show(String text, boolean error) { traceArea.show(text, error); }
+
+    /** Adds the playback speed to the state saved on exit. */
+    public void saveState(Map<String, String> state) { state.put("trace.speed", speed); }
+
+    public void restoreState(Map<String, String> state) {
+        String saved = state.get("trace.speed");
+        setSpeed(speedButtons.containsKey(saved) ? saved : DEFAULT_SPEED);
+    }
+
+    private void setSpeed(String value) {
+        speed = value;
+        speedButtons.get(value).setSelected(true);
+        int delay = (int) Math.round(NORMAL_DELAY / Double.parseDouble(value));
+        playTimer.setDelay(delay);
+        playTimer.setInitialDelay(delay);
+        // Apply the new speed right away instead of after the pending step
+        if (playTimer.isRunning()) playTimer.restart();
+    }
 
     private JComponent buildHeader() {
         FlatButton copyTraceBtn = FlatButton.secondary();
@@ -154,8 +187,51 @@ public class TracePanel extends Card {
         stepBar.setBorder(new EmptyBorder(12, 0, 0, 0));
         stepBar.add(stepButtons, BorderLayout.WEST);
         stepBar.add(stepLabel, BorderLayout.CENTER);
+        JPanel speedSelector = buildSpeedSelector();
+        stepBar.add(speedSelector, BorderLayout.EAST);
+        // In a narrow window the speed selector moves to its own row so the counter stays readable
+        stepBar.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int needed = stepButtons.getPreferredSize().width + speedSelector.getPreferredSize().width + MIN_COUNTER_WIDTH;
+                boolean below = stepBar.getWidth() < needed;
+                if (below == (speedSelector.getParent() == stepBar && isBelow(stepBar, speedSelector))) return;
+                stepBar.remove(speedSelector);
+                speedSelector.setBorder(new EmptyBorder(below ? 8 : 0, 0, 0, 0));
+                ((FlowLayout) speedSelector.getLayout()).setAlignment(below ? FlowLayout.LEFT : FlowLayout.RIGHT);
+                stepBar.add(speedSelector, below ? BorderLayout.SOUTH : BorderLayout.EAST);
+                stepBar.revalidate();
+            }
+        });
         updateStepBar();
         return stepBar;
+    }
+
+    private static boolean isBelow(JPanel bar, JComponent c) {
+        return BorderLayout.SOUTH.equals(((BorderLayout) bar.getLayout()).getConstraints(c));
+    }
+
+    // Segmented "0.5× 1× 2× 4×" selector for the playback speed
+    private JPanel buildSpeedSelector() {
+        // Small vertical gap so the segments line up with the taller step buttons
+        JPanel selector = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
+        selector.setOpaque(false);
+        JLabel label = hint("speed.label");
+        label.setBorder(new EmptyBorder(0, 0, 0, 4));
+        selector.add(label);
+        ButtonGroup group = new ButtonGroup();
+        for (String value : SPEEDS) {
+            SegmentButton b = new SegmentButton(value + "×");
+            b.setFont(Fonts.ui(Font.BOLD, 12));
+            b.setBorder(new EmptyBorder(6, 9, 6, 9));
+            Texts.bindTip(b, "tip.speed");
+            b.addActionListener(e -> setSpeed(value));
+            group.add(b);
+            selector.add(b);
+            speedButtons.put(value, b);
+        }
+        setSpeed(DEFAULT_SPEED);
+        return selector;
     }
 
     private void updateStepBar() {

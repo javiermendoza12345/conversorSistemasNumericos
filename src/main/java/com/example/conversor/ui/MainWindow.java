@@ -62,6 +62,7 @@ public final class MainWindow {
     private String currentTab = TAB_CONV;
     private ConversionPanel conversion;
     private OperationsPanel operations;
+    private TracePanel tracePanel;
 
     private MainWindow() {}
 
@@ -94,7 +95,7 @@ public final class MainWindow {
 
         History history = History.decode(Config.getList(HISTORY_KEY));
         history.addListener(() -> Config.putList(HISTORY_KEY, history.encode()));
-        TracePanel tracePanel = new TracePanel();
+        tracePanel = new TracePanel();
         conversion = new ConversionPanel(tracePanel, history);
         operations = new OperationsPanel(tracePanel, history);
         HistoryPanel historyPanel = new HistoryPanel(history, this::repeat);
@@ -188,6 +189,7 @@ public final class MainWindow {
         state.put("theme", Palette.isDark() ? "dark" : "light");
         conversion.saveState(state);
         operations.saveState(state);
+        tracePanel.saveState(state);
         Config.putAll(state);
     }
 
@@ -197,6 +199,7 @@ public final class MainWindow {
         selectTab(tabButtons.containsKey(tab) ? tab : TAB_CONV);
         boolean convComputed = conversion.restoreState(state);
         boolean opComputed = operations.restoreState(state);
+        tracePanel.restoreState(state);
         // Recalculate the results that were shown; the active tab last, so the trace is its own
         if (currentTab.equals(TAB_OP)) {
             if (convComputed) conversion.recalculate();
