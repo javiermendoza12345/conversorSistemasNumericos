@@ -1,60 +1,76 @@
-
-
 # Conversor de Sistemas Numéricos
 
-Proyecto Java (Swing) para convertir números entre bases, mostrar la traza paso a paso y realizar operaciones entre números en distintas bases (soporta parte fraccionaria).
+Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 a 36, ver la traza paso a paso de cada cálculo y operar con números escritos en bases distintas. Soporta parte fraccionaria, modo claro/oscuro y cuatro idiomas.
 
-Características principales
-- Conversión entre bases 2..36, incluyendo letras A..Z para dígitos mayores que 9.
-- Soporte para números con parte fraccionaria (punto decimal).
-- Operaciones aritméticas (+, -, *, /) entre dos números en bases diferentes. La división produce resultado en coma flotante (BigDecimal).
-- Interfaz gráfica con validación en tiempo real: solo se pueden escribir dígitos/ letras válidas para la base seleccionada, un único punto decimal y un signo '-' opcional al inicio.
-- Muestra paso a paso la conversión (cálculo de la parte entera y fraccionaria) para facilitar el aprendizaje.
+![Conversión en modo claro](docs/capturas/claro-conversion.png)
 
-Precisión y límites
-- Las conversiones de parte fraccionaria generan hasta 20 dígitos en la base destino (ajustable en el código).
-- La precisión interna usa BigDecimal con 50 cifras significativas por defecto.
+## Capturas
 
-Cómo ejecutar (desde Windows cmd.exe):
+| Modo oscuro — Conversión | Modo oscuro — Operaciones |
+| --- | --- |
+| ![Conversión en modo oscuro](docs/capturas/oscuro-conversion.png) | ![Operaciones en modo oscuro](docs/capturas/oscuro-operaciones.png) |
 
-1. Ir al directorio del proyecto:
+## Características
 
-   cd C:\Users\javie\Documents\workspace-spring-tools\ConversorSistemasNumericos
+- **Conversión entre bases 2..36**, usando las letras A..Z para dígitos mayores que 9. Las bases comunes muestran su nombre (Binario, Octal, Decimal, Hexadecimal).
+- **Parte fraccionaria** con punto decimal (por ejemplo `101101.1`₂ → `2D.8`₁₆).
+- **Operaciones** (+, −, ×, ÷) entre dos números en bases diferentes, con el resultado en la base que elijas. La división se calcula con `BigDecimal`.
+- **Traza paso a paso** de cada conversión u operación (parte entera y fraccionaria), pensada para aprender el procedimiento.
+- **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
+- **Interfaz moderna**:
+  - Pestañas para Conversión y Operaciones, con la traza siempre visible a la derecha.
+  - El resultado aparece en la propia tarjeta, con botón para copiarlo.
+  - Botón ⇄ para intercambiar las bases y reutilizar el resultado como nueva entrada.
+  - Modo claro y oscuro, que se cambian con el botón de luna/sol del encabezado.
+- **Idiomas**: español, inglés, portugués y chino. El idioma y el tema se recuerdan entre sesiones (en `~/.conversor.properties`).
 
-2. Compilar y generar jar con Maven (requiere Maven instalado):
+## Requisitos
 
-   mvn clean package
+- Java 11 o superior.
+- Maven, para compilar desde la línea de comandos (opcional si usas un IDE).
 
-3. Ejecutar el jar:
+## Cómo ejecutar
 
-   java -jar target\conversor-bases-1.0-SNAPSHOT.jar
+Desde la carpeta del proyecto:
 
-Si no tiene Maven, importe el proyecto en su IDE (Eclipse/IntelliJ) como proyecto Maven y ejecute la clase `MainApp`.
+```sh
+mvn clean package
+java -jar target/conversor-bases-1.0-SNAPSHOT.jar
+```
 
-Guía de uso rápida
-- Panel superior:
-  - Seleccione la base origen (lista izquierda) y la base destino (lista derecha).
-  - Escriba el número en el campo "Número". Puede usar letras A..Z según la base.
-  - Pulse "Convertir" para ver la traza completa en el panel central.
+Si no tienes Maven, importa el proyecto en tu IDE (Eclipse, Spring Tools o IntelliJ) como proyecto Maven y ejecuta la clase `MainApp`.
 
-- Panel derecho (Operaciones):
-  - Ingrese A y B en el campo correspondiente.
-  - Seleccione la base para A y para B, y la base del resultado.
-  - El campo "op" permite elegir +, -, * o /.
-  - Pulse "Calcular" para ver la traza de la operación y el resultado en la base elegida.
+## Guía de uso
 
-Validación de entrada
-- El editor sólo acepta caracteres válidos según la base seleccionada (p. ej. en base 12 sólo 0-9 y A,B).
-- Sólo se permite un punto decimal y un signo negativo inicial.
+**Conversión**
+1. Escribe el número en el campo **Número**.
+2. Elige la **Base origen** y la **Base destino**.
+3. Pulsa **Convertir** o Enter. El resultado aparece debajo y la traza completa a la derecha.
+4. Con el botón ⇄ se intercambian las bases y el último resultado pasa a ser la nueva entrada.
 
-Personalización y mejoras futuras
-- Cambiar el número máximo de dígitos fraccionarios de salida.
-- Mejorar la interfaz con resaltado de pasos y avance paso-a-paso.
-- Detección y representación de fracciones periódicas.
+**Operaciones**
+1. Escribe **A** y **B** y elige la base de cada uno.
+2. Selecciona la operación (+, −, ×, ÷) y la **Base del resultado**.
+3. Pulsa **Calcular** o Enter en cualquiera de los dos campos.
 
-Licencia
-Este proyecto es un ejemplo educativo; si deseas reutilizarlo, puedes hacerlo modificando según tus necesidades.
+**Encabezado**
+- **Idioma**: cambia el idioma de toda la interfaz.
+- **Ayuda** (o F1): muestra una guía rápida.
+- **Luna/sol**: alterna entre modo claro y oscuro.
 
-=======
-# conversorSistemasNumericos
+En la traza, los botones **Copiar** y **Limpiar** copian el texto al portapapeles o lo borran.
 
+## Precisión y límites
+
+- La parte fraccionaria se convierte con hasta 20 dígitos en la base destino (ajustable en el código).
+- Los cálculos internos usan `BigDecimal` con 50 cifras significativas.
+
+## Mejoras futuras
+
+- Permitir configurar el número máximo de dígitos fraccionarios.
+- Resaltar los pasos de la traza y permitir avanzar paso a paso.
+- Detectar y representar fracciones periódicas.
+
+## Licencia
+
+Distribuido bajo la licencia Apache 2.0. Consulta el archivo [LICENSE](LICENSE).
