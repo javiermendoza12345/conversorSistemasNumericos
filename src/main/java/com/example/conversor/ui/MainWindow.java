@@ -63,6 +63,7 @@ public final class MainWindow {
     private ConversionPanel conversion;
     private OperationsPanel operations;
     private TracePanel tracePanel;
+    private final FractionDigits fractionDigits = new FractionDigits();
 
     private MainWindow() {}
 
@@ -96,8 +97,8 @@ public final class MainWindow {
         History history = History.decode(Config.getList(HISTORY_KEY));
         history.addListener(() -> Config.putList(HISTORY_KEY, history.encode()));
         tracePanel = new TracePanel();
-        conversion = new ConversionPanel(tracePanel, history);
-        operations = new OperationsPanel(tracePanel, history);
+        conversion = new ConversionPanel(tracePanel, history, fractionDigits);
+        operations = new OperationsPanel(tracePanel, history, fractionDigits);
         HistoryPanel historyPanel = new HistoryPanel(history, this::repeat);
 
         // ---------- Body layout: tabbed controls on the left, trace on the right ----------
@@ -190,11 +191,16 @@ public final class MainWindow {
         conversion.saveState(state);
         operations.saveState(state);
         tracePanel.saveState(state);
+        state.put("fraction.digits", String.valueOf(fractionDigits.get()));
         Config.putAll(state);
     }
 
     private void restoreState() {
         Map<String, String> state = Config.getAll();
+        // Before the inputs, so restored results are recalculated with the saved limit
+        try {
+            fractionDigits.set(Integer.parseInt(state.get("fraction.digits")));
+        } catch (NumberFormatException ignore) {}
         String tab = state.get("tab");
         selectTab(tabButtons.containsKey(tab) ? tab : TAB_CONV);
         boolean convComputed = conversion.restoreState(state);

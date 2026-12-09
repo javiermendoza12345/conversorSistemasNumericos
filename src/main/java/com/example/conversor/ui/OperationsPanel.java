@@ -43,11 +43,13 @@ public class OperationsPanel extends Card {
     private final ResultBox opResult = new ResultBox();
     private final TracePanel trace;
     private final History history;
+    private final FractionDigits fractionDigits;
 
-    public OperationsPanel(TracePanel trace, History history) {
+    public OperationsPanel(TracePanel trace, History history, FractionDigits fractionDigits) {
         super(() -> CARD, () -> BORDER, 16);
         this.trace = trace;
         this.history = history;
+        this.fractionDigits = fractionDigits;
         baseAList.setName("list.A");
         baseBList.setName("list.B");
         resultBaseList.setName("list.result");
@@ -88,14 +90,19 @@ public class OperationsPanel extends Card {
         add(resultBaseList, r);
         r.gridx = 0; r.gridwidth = 2; r.weightx = 1;
         r.gridy = 11; r.insets = new Insets(0, 0, 0, 0); add(allowedRLabel, r);
-        r.gridy = 12; r.insets = new Insets(8, 0, 8, 0); add(opBtn, r);
-        r.gridy = 13; r.insets = new Insets(0, 0, 0, 0); add(opResult, r);
+        r.gridy = 12; r.insets = new Insets(8, 0, 0, 0); add(fractionDigits.createControl(), r);
+        r.gridy = 13; r.insets = new Insets(10, 0, 8, 0); add(opBtn, r);
+        r.gridy = 14; r.insets = new Insets(0, 0, 0, 0); add(opResult, r);
 
         BaseInputFilter.install(aField, baseAList);
         BaseInputFilter.install(bField, baseBList);
         opBtn.addActionListener(e -> calculate(true));
         aField.addActionListener(e -> calculate(true));
         bField.addActionListener(e -> calculate(true));
+        // A shown result follows the digit limit; only the visible tab recalculates, as it owns the trace
+        fractionDigits.addListener(() -> {
+            if (isShowing() && opResult.lastResult() != null) calculate(false);
+        });
     }
 
     public void focusInput() { aField.requestFocusInWindow(); }
@@ -176,7 +183,7 @@ public class OperationsPanel extends Card {
             if (!Bases.isValid(a, bA)) throw new IllegalArgumentException(Messages.get("error.invalidAForBase") + bA);
             if (!Bases.isValid(b, bB)) throw new IllegalArgumentException(Messages.get("error.invalidBForBase") + bB);
             Trace steps = new Trace();
-            String res = Converter.operate(a, bA, b, bB, op, bR, steps);
+            String res = Converter.operate(a, bA, b, bB, op, bR, steps, fractionDigits.get());
             steps.add("\n" + Messages.get("result") + res);
             trace.show(steps.toString(), false);
             opResult.showResult(res, bR);

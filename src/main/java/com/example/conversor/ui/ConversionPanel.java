@@ -35,11 +35,13 @@ public class ConversionPanel extends Card {
     private final ResultBox convResult = new ResultBox();
     private final TracePanel trace;
     private final History history;
+    private final FractionDigits fractionDigits;
 
-    public ConversionPanel(TracePanel trace, History history) {
+    public ConversionPanel(TracePanel trace, History history, FractionDigits fractionDigits) {
         super(() -> CARD, () -> BORDER, 16);
         this.trace = trace;
         this.history = history;
+        this.fractionDigits = fractionDigits;
         fromBaseList.setName("list.from");
         toBaseList.setName("list.to");
         JLabel allowedTopLabel = hint("allowed.top");
@@ -67,13 +69,18 @@ public class ConversionPanel extends Card {
         c.gridx = 1; c.weightx = 0; c.fill = GridBagConstraints.NONE; c.insets = new Insets(0, 8, 0, 8); add(swapBtn, c);
         c.gridx = 2; c.weightx = 0.5; c.fill = GridBagConstraints.HORIZONTAL; c.insets = new Insets(0, 0, 0, 0); add(toBaseList, c);
         c.gridx = 0; c.gridwidth = 3; c.weightx = 1;
-        c.gridy = 7; c.insets = new Insets(16, 0, 12, 0); add(convertBtn, c);
-        c.gridy = 8; c.insets = new Insets(0, 0, 0, 0); add(convResult, c);
+        c.gridy = 7; c.insets = new Insets(14, 0, 0, 0); add(fractionDigits.createControl(), c);
+        c.gridy = 8; c.insets = new Insets(14, 0, 12, 0); add(convertBtn, c);
+        c.gridy = 9; c.insets = new Insets(0, 0, 0, 0); add(convResult, c);
 
         BaseInputFilter.install(inputField, fromBaseList);
         convertBtn.addActionListener(e -> convert(true));
         inputField.addActionListener(e -> convert(true));
         swapBtn.addActionListener(e -> swapBases());
+        // A shown result follows the digit limit; only the visible tab recalculates, as it owns the trace
+        fractionDigits.addListener(() -> {
+            if (isShowing() && convResult.lastResult() != null) convert(false);
+        });
     }
 
     public void focusInput() { inputField.requestFocusInWindow(); }
@@ -118,7 +125,7 @@ public class ConversionPanel extends Card {
             int t = tSel;
             if (!Bases.isValid(value, f)) throw new IllegalArgumentException(Messages.get("error.invalidNumberForBase") + f);
             Trace steps = new Trace();
-            String res = Converter.convert(value, f, t, steps);
+            String res = Converter.convert(value, f, t, steps, fractionDigits.get());
             steps.add("\n" + Messages.get("final") + res);
             trace.show(steps.toString(), false);
             convResult.showResult(res, t);

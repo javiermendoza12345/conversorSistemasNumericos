@@ -35,6 +35,31 @@ class ConverterTest {
     }
 
     @Test
+    void usesTheGivenFractionDigitLimit() {
+        assertEquals("0.0001", Converter.convert("0.1", 10, 2, new Trace(), 4));
+        assertEquals("0.00011001100110011001100110011001", Converter.convert("0.1", 10, 2, new Trace(), 32));
+        assertEquals("0.333", Converter.operate("1", 10, "3", 10, '/', 10, new Trace(), 3));
+        // A fraction that ends within the limit is not padded
+        assertEquals("2D.8", Converter.convert("101101.1", 2, 16, new Trace(), 5));
+    }
+
+    @Test
+    void tracesWhenTheFractionIsCut() {
+        Trace cut = new Trace();
+        Converter.convert("0.1", 10, 2, cut, 4);
+        assertTrue(cut.steps().contains("Fraction truncated to 4 digits"));
+        Trace exact = new Trace();
+        Converter.convert("0.5", 10, 2, exact, 4);
+        assertTrue(exact.steps().stream().noneMatch(s -> s.startsWith("Fraction truncated")));
+    }
+
+    @Test
+    void zeroFractionDigitsKeepsTheIntegerPart() {
+        assertEquals("1", Converter.convert("1.5", 10, 2, new Trace(), 0));
+        assertThrows(IllegalArgumentException.class, () -> Converter.convert("1.5", 10, 2, new Trace(), -1));
+    }
+
+    @Test
     void rejectsInvalidInput() {
         assertThrows(IllegalArgumentException.class, () -> convert("102", 2, 10));
         assertThrows(IllegalArgumentException.class, () -> convert("1", 1, 10));

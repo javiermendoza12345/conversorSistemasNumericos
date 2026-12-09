@@ -17,7 +17,7 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
 ## Características
 
 - **Conversión entre bases 2..36**, usando las letras A..Z para dígitos mayores que 9. Las bases comunes muestran su nombre (Binario, Octal, Decimal, Hexadecimal).
-- **Parte fraccionaria** con punto decimal (por ejemplo `101101.1`₂ → `2D.8`₁₆).
+- **Parte fraccionaria** con punto decimal (por ejemplo `101101.1`₂ → `2D.8`₁₆) y un **máximo de dígitos fraccionarios configurable** (de 1 a 50, 20 por defecto).
 - **Operaciones** (+, −, ×, ÷) entre dos números en bases diferentes, con el resultado en la base que elijas. La división se calcula con `BigDecimal`.
 - **Traza paso a paso** de cada conversión u operación (parte entera y fraccionaria), pensada para aprender el procedimiento. La traza resalta cada tipo de línea:
   - las **etapas** del cálculo en color de acento;
@@ -28,7 +28,7 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
 - **Modo paso a paso**: la traza puede revelarse línea por línea, manualmente o en reproducción automática a velocidad ajustable (0.5×, 1×, 2× o 4×), con un contador "Paso N de M".
 - **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
 - **Historial** de las últimas 50 conversiones y operaciones, con su hora. Al hacer clic en una entrada se repite el cálculo.
-- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, la velocidad de reproducción, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
+- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, el máximo de dígitos fraccionarios, la velocidad de reproducción, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
 - **Interfaz moderna**:
   - Pestañas para Conversión, Operaciones e Historial, con la traza siempre visible a la derecha.
   - El resultado aparece en la propia tarjeta, con botón para copiarlo.
@@ -91,12 +91,13 @@ Para añadir o corregir un texto basta con editar los archivos `messages*.proper
 **Conversión**
 1. Escribe el número en el campo **Número**.
 2. Elige la **Base origen** y la **Base destino**.
-3. Pulsa **Convertir** o Enter. El resultado aparece debajo y la traza completa a la derecha.
-4. Con el botón ⇄ se intercambian las bases y el último resultado pasa a ser la nueva entrada.
+3. Si lo necesitas, ajusta **Máx. dígitos fraccionarios** con − y +.
+4. Pulsa **Convertir** o Enter. El resultado aparece debajo y la traza completa a la derecha.
+5. Con el botón ⇄ se intercambian las bases y el último resultado pasa a ser la nueva entrada.
 
 **Operaciones**
 1. Escribe **A** y **B** y elige la base de cada uno.
-2. Selecciona la operación (+, −, ×, ÷) y la **Base del resultado**.
+2. Selecciona la operación (+, −, ×, ÷), la **Base del resultado** y, si lo necesitas, el **Máx. dígitos fraccionarios**.
 3. Pulsa **Calcular** o Enter en cualquiera de los dos campos.
 
 **Historial**
@@ -130,12 +131,12 @@ Con el selector **Velocidad** (0.5×, 1×, 2×, 4×) eliges cuánto tarda cada p
 
 ## Precisión y límites
 
-- La parte fraccionaria se convierte con hasta 20 dígitos en la base destino (ajustable en el código).
+- La parte fraccionaria del resultado tiene como máximo los dígitos indicados en **Máx. dígitos fraccionarios** (20 por defecto, de 1 a 50). El valor es el mismo en Conversión y Operaciones; si hay un resultado a la vista, se recalcula al cambiarlo.
+- Si la fracción no termina dentro del límite, se corta (no se redondea) y la traza lo indica con `Fraction truncated to N digits`.
 - Los cálculos internos usan `BigDecimal` con 50 cifras significativas.
 
 ## Mejoras futuras
 
-- Permitir configurar el número máximo de dígitos fraccionarios.
 - Detectar y representar fracciones periódicas.
 
 ## Licencia

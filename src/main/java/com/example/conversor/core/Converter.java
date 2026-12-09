@@ -9,6 +9,8 @@ import java.math.RoundingMode;
  * Base conversions and arithmetic across bases, recording each step in a {@link Trace}.
  */
 public final class Converter {
+    /** Fractional digits produced in the target base when no other limit is given. */
+    public static final int DEFAULT_FRACTION_DIGITS = 20;
 
     private Converter() {}
 
@@ -99,6 +101,7 @@ public final class Converter {
     // Convert BigDecimal to target base string with trace. Produces fractional digits up to maxFracDigits.
     public static String toBase(BigDecimal value, int toBase, Trace trace, int maxFracDigits, MathContext mc) {
         Bases.check(toBase);
+        if (maxFracDigits < 0) throw new IllegalArgumentException("Fraction digits must not be negative");
         trace.add("Converting decimal BigDecimal " + value.toPlainString() + " to base " + toBase);
         if (value.compareTo(BigDecimal.ZERO) == 0) { trace.add("Result: 0"); return "0"; }
         boolean negative = value.signum() < 0;
@@ -118,17 +121,24 @@ public final class Converter {
             fracSb.append(Bases.digitToChar(d));
             frac = frac.subtract(new BigDecimal(digit), mc);
         }
-        String res = (negative ? "-" : "") + intStr + "." + fracSb.toString();
+        // A fraction that does not end within the limit is cut, not rounded
+        if (frac.compareTo(BigDecimal.ZERO) > 0) trace.add("Fraction truncated to " + maxFracDigits + " digits");
+        String res = (negative ? "-" : "") + intStr + (fracSb.length() == 0 ? "" : "." + fracSb);
         trace.add("Result: " + res);
         return res;
     }
 
     // Convert from one base to another with combined trace
     public static String convert(String value, int fromBase, int toBase, Trace trace) {
+        return convert(value, fromBase, toBase, trace, DEFAULT_FRACTION_DIGITS);
+    }
+
+    /** Like {@link #convert(String, int, int, Trace)}, with at most maxFracDigits digits after the point. */
+    public static String convert(String value, int fromBase, int toBase, Trace trace, int maxFracDigits) {
         MathContext mc = new MathContext(50, RoundingMode.HALF_UP);
         if (value.contains(".")) {
             BigDecimal dec = parseDecimal(value, fromBase, trace, mc);
-            return toBase(dec, toBase, trace, 20, mc);
+            return toBase(dec, toBase, trace, maxFracDigits, mc);
         } else {
             BigInteger dec = parse(value, fromBase, trace);
             return toBase(dec, toBase, trace);
@@ -137,6 +147,11 @@ public final class Converter {
 
     // Arithmetic: perform op ('+', '-', '*', '/') between two numbers given in arbitrary bases
     public static String operate(String a, int baseA, String b, int baseB, char op, int resultBase, Trace trace) {
+        return operate(a, baseA, b, baseB, op, resultBase, trace, DEFAULT_FRACTION_DIGITS);
+    }
+
+    /** Like {@link #operate(String, int, String, int, char, int, Trace)}, with at most maxFracDigits digits after the point. */
+    public static String operate(String a, int baseA, String b, int baseB, char op, int resultBase, Trace trace, int maxFracDigits) {
         trace.add("Operation: '" + a + "' (base " + baseA + ") " + op + " '" + b + "' (base " + baseB + ") -> base " + resultBase);
         MathContext mc = new MathContext(50, RoundingMode.HALF_UP);
         boolean aIsFrac = a.contains(".");
@@ -156,7 +171,7 @@ public final class Converter {
                     break;
                 default: throw new IllegalArgumentException("Unsupported op: " + op);
             }
-            return toBase(R, resultBase, trace, 20, mc);
+            return toBase(R, resultBase, trace, maxFracDigits, mc);
         } else {
             BigInteger A = parse(a, baseA, trace);
             BigInteger B = parse(b, baseB, trace);
