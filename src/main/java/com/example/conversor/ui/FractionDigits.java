@@ -18,7 +18,7 @@ import java.util.List;
  */
 class FractionDigits {
     static final int MIN = 1;
-    // Internal calculations keep 50 significant digits, so more digits would not be meaningful
+    // Longer non-periodic tails would not fit in the result box
     static final int MAX = 50;
 
     private int value = Converter.DEFAULT_FRACTION_DIGITS;

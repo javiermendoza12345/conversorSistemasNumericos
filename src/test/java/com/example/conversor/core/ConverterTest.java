@@ -29,16 +29,47 @@ class ConverterTest {
     }
 
     @Test
-    void limitsRepeatingFractionsTo20Digits() {
-        String res = convert("0.1", 10, 2);
-        assertEquals(20, res.substring(res.indexOf('.') + 1).length());
+    void writesRepeatingDigitsInParentheses() {
+        assertEquals("0.0(0011)", convert("0.1", 10, 2));
+        assertEquals("0.(3)", Converter.operate("1", 10, "3", 10, '/', 10, new Trace()));
+        assertEquals("0.(142857)", Converter.operate("1", 10, "7", 10, '/', 10, new Trace()));
+        assertEquals("0.1(6)", Converter.operate("1", 10, "6", 10, '/', 10, new Trace()));
+        assertEquals("-0.(5)", Converter.operate("-1", 10, "3", 10, '/', 16, new Trace()));
+        assertEquals("0.1(9)", convert("0.1", 10, 16));
+    }
+
+    @Test
+    void readsRepeatingDigitsInParentheses() {
+        assertEquals("0.1", convert("0.(3)", 10, 3));
+        assertEquals("0.1(6)", convert("0.1(6)", 10, 10));
+        assertEquals("1", convert("0.(9)", 10, 10));
+        assertEquals("-1", convert("-0.(1)", 2, 10));
+        assertEquals("1", Converter.operate("0.(3)", 10, "3", 10, '*', 10, new Trace()));
+        assertThrows(IllegalArgumentException.class, () -> convert("0.(3", 10, 2));
+        assertThrows(IllegalArgumentException.class, () -> convert("0.()", 10, 2));
+    }
+
+    @Test
+    void tracesWhereTheDigitsStartRepeating() {
+        Trace trace = new Trace();
+        Converter.convert("0.1", 10, 2, trace);
+        assertTrue(trace.steps().contains("Remainder repeats: digits from position 2 repeat forever (period 4)"));
+    }
+
+    @Test
+    void limitsFractionsWhosePeriodIsTooLong() {
+        // 1/97 has a period of 96 digits in base 10
+        String res = Converter.operate("1", 10, "97", 10, '/', 10, new Trace());
+        assertEquals(Converter.DEFAULT_FRACTION_DIGITS, res.substring(res.indexOf('.') + 1).length());
+        assertFalse(res.contains("("));
     }
 
     @Test
     void usesTheGivenFractionDigitLimit() {
         assertEquals("0.0001", Converter.convert("0.1", 10, 2, new Trace(), 4));
-        assertEquals("0.00011001100110011001100110011001", Converter.convert("0.1", 10, 2, new Trace(), 32));
-        assertEquals("0.333", Converter.operate("1", 10, "3", 10, '/', 10, new Trace(), 3));
+        // The period of 0.1 in base 2 closes after five digits
+        assertEquals("0.0(0011)", Converter.convert("0.1", 10, 2, new Trace(), 5));
+        assertEquals("0.010", Converter.operate("1", 10, "97", 10, '/', 10, new Trace(), 3));
         // A fraction that ends within the limit is not padded
         assertEquals("2D.8", Converter.convert("101101.1", 2, 16, new Trace(), 5));
     }

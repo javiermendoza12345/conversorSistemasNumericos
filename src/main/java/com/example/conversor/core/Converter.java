@@ -1,9 +1,10 @@
 package com.example.conversor.core;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Base conversions and arithmetic across bases, recording each step in a {@link Trace}.
@@ -20,7 +21,7 @@ public final class Converter {
         String s = value.trim();
         boolean negative = s.startsWith("-");
         if (negative) s = s.substring(1);
-        if (s.contains(".")) throw new IllegalArgumentException("Input contains fractional part; use parseDecimal instead");
+        if (s.contains(".")) throw new IllegalArgumentException("Input contains fractional part; use parseRational instead");
         trace.add("Parsing '" + value + "' from base " + fromBase);
         BigInteger acc = BigInteger.ZERO;
         BigInteger b = BigInteger.valueOf(fromBase);
@@ -36,44 +37,64 @@ public final class Converter {
         return acc;
     }
 
-    // Parse string with optional fractional part into BigDecimal
-    public static BigDecimal parseDecimal(String value, int fromBase, Trace trace, MathContext mc) {
+    /**
+     * Parses a number with a fractional part, optionally periodic: "0.1(6)" means 0.1666... with
+     * "6" repeating. The value is exact, so a periodic expansion of the result can be detected.
+     */
+    public static Rational parseRational(String value, int fromBase, Trace trace, MathContext mc) {
         Bases.check(fromBase);
         String s = value.trim();
         boolean negative = s.startsWith("-");
         if (negative) s = s.substring(1);
         trace.add("Parsing decimal-ish '" + value + "' from base " + fromBase);
-        String[] parts = s.split("\\.", -1);
-        BigInteger integerPart = BigInteger.ZERO;
+        int dot = s.indexOf('.');
+        String intDigits = dot < 0 ? s : s.substring(0, dot);
+        String fracDigits = dot < 0 ? "" : s.substring(dot + 1);
+        String repDigits = "";
+        int open = fracDigits.indexOf('(');
+        if (open >= 0) {
+            if (!fracDigits.endsWith(")") || fracDigits.length() - open < 3) {
+                throw new IllegalArgumentException("Repeating part must be written as (digits) at the end");
+            }
+            repDigits = fracDigits.substring(open + 1, fracDigits.length() - 1);
+            fracDigits = fracDigits.substring(0, open);
+        }
         BigInteger b = BigInteger.valueOf(fromBase);
-        if (parts.length > 0 && parts[0].length() > 0) {
-            for (int i = 0; i < parts[0].length(); i++) {
-                char c = parts[0].charAt(i);
-                int d = Bases.charToDigit(c);
-                if (d >= fromBase) throw new IllegalArgumentException("Digit '" + c + "' not valid for base " + fromBase);
-                trace.add("Int step: acc=" + integerPart + " * " + fromBase + " + " + d);
-                integerPart = integerPart.multiply(b).add(BigInteger.valueOf(d));
-            }
+        BigInteger integerPart = BigInteger.ZERO;
+        for (int i = 0; i < intDigits.length(); i++) {
+            int d = digit(intDigits.charAt(i), fromBase);
+            trace.add("Int step: acc=" + integerPart + " * " + fromBase + " + " + d);
+            integerPart = integerPart.multiply(b).add(BigInteger.valueOf(d));
         }
-        BigDecimal result = new BigDecimal(integerPart, mc);
-        // fractional
-        if (parts.length == 2 && parts[1].length() > 0) {
-            BigDecimal denom = BigDecimal.ONE;
-            BigDecimal frac = BigDecimal.ZERO;
-            for (int i = 0; i < parts[1].length(); i++) {
-                char c = parts[1].charAt(i);
-                int d = Bases.charToDigit(c);
-                if (d >= fromBase) throw new IllegalArgumentException("Digit '" + c + "' not valid for base " + fromBase);
-                denom = denom.multiply(new BigDecimal(fromBase), mc);
-                BigDecimal add = new BigDecimal(d, mc).divide(denom, mc);
-                trace.add("Frac step: add " + d + "/(" + fromBase + "^" + (i+1) + ") = " + add);
-                frac = frac.add(add, mc);
-            }
-            result = result.add(frac, mc);
+        Rational result = Rational.of(integerPart);
+        BigInteger denom = BigInteger.ONE;
+        for (int i = 0; i < fracDigits.length(); i++) {
+            int d = digit(fracDigits.charAt(i), fromBase);
+            denom = denom.multiply(b);
+            Rational add = Rational.of(BigInteger.valueOf(d), denom);
+            trace.add("Frac step: add " + d + "/(" + fromBase + "^" + (i + 1) + ") = " + add.toDecimalString(mc));
+            result = result.add(add);
         }
-        if (negative) result = result.negate(mc);
-        trace.add("Result (decimal BigDecimal): " + result.toPlainString());
+        if (!repDigits.isEmpty()) {
+            // 0.x(y) adds y / (b^len(x) * (b^len(y) - 1)): the geometric series of the repeating block
+            BigInteger period = BigInteger.ZERO;
+            for (int i = 0; i < repDigits.length(); i++) {
+                period = period.multiply(b).add(BigInteger.valueOf(digit(repDigits.charAt(i), fromBase)));
+            }
+            Rational add = Rational.of(period, denom.multiply(b.pow(repDigits.length()).subtract(BigInteger.ONE)));
+            trace.add("Repeat step: period (" + repDigits + ") adds " + period + "/(" + fromBase + "^" + fracDigits.length()
+                    + " * (" + fromBase + "^" + repDigits.length() + " - 1)) = " + add.toDecimalString(mc));
+            result = result.add(add);
+        }
+        if (negative) result = result.negate();
+        trace.add("Result (decimal): " + result.toDecimalString(mc));
         return result;
+    }
+
+    private static int digit(char c, int base) {
+        int d = Bases.charToDigit(c);
+        if (d >= base) throw new IllegalArgumentException("Digit '" + c + "' not valid for base " + base);
+        return d;
     }
 
     // Convert BigInteger to target base string with trace
@@ -98,32 +119,56 @@ public final class Converter {
         return sb.toString();
     }
 
-    // Convert BigDecimal to target base string with trace. Produces fractional digits up to maxFracDigits.
-    public static String toBase(BigDecimal value, int toBase, Trace trace, int maxFracDigits, MathContext mc) {
+    /**
+     * Converts an exact value to the target base. The fractional digits come from multiplying the
+     * remainder by the base; when a remainder repeats, the digits since its first appearance repeat
+     * forever and are written in parentheses, e.g. "0.0(0011)". Otherwise at most maxFracDigits digits
+     * are produced.
+     */
+    public static String toBase(Rational value, int toBase, Trace trace, int maxFracDigits, MathContext mc) {
         Bases.check(toBase);
         if (maxFracDigits < 0) throw new IllegalArgumentException("Fraction digits must not be negative");
-        trace.add("Converting decimal BigDecimal " + value.toPlainString() + " to base " + toBase);
-        if (value.compareTo(BigDecimal.ZERO) == 0) { trace.add("Result: 0"); return "0"; }
+        String exact = value.isInteger() ? "" : " (= " + value + ")";
+        trace.add("Converting decimal " + value.toDecimalString(mc) + exact + " to base " + toBase);
+        if (value.signum() == 0) { trace.add("Result: 0"); return "0"; }
         boolean negative = value.signum() < 0;
-        BigDecimal v = value.abs();
-        BigInteger intPart = v.toBigInteger();
-        String intStr = toBase(intPart, toBase, trace);
-        BigDecimal frac = v.subtract(new BigDecimal(intPart), mc);
-        if (frac.compareTo(BigDecimal.ZERO) == 0) {
+        Rational v = value.abs();
+        String intStr = toBase(v.integerPart(), toBase, trace);
+        BigInteger den = v.denominator();
+        BigInteger rem = v.numerator().mod(den);
+        if (rem.signum() == 0) {
             return (negative ? "-" : "") + intStr;
         }
+        BigInteger base = BigInteger.valueOf(toBase);
+        // Fraction digit index at which each remainder was first seen
+        Map<BigInteger, Integer> seen = new HashMap<>();
         StringBuilder fracSb = new StringBuilder();
-        for (int i = 0; i < maxFracDigits && frac.compareTo(BigDecimal.ZERO) > 0; i++) {
-            frac = frac.multiply(new BigDecimal(toBase), mc);
-            BigInteger digit = frac.toBigInteger();
-            int d = digit.intValue();
-            trace.add("Frac step: frac*" + toBase + " = " + frac + " -> digit " + d);
+        int repeatFrom = -1;
+        while (rem.signum() != 0) {
+            Integer first = seen.get(rem);
+            if (first != null) {
+                repeatFrom = first;
+                break;
+            }
+            if (fracSb.length() == maxFracDigits) break;
+            seen.put(rem, fracSb.length());
+            BigInteger[] dr = rem.multiply(base).divideAndRemainder(den);
+            int d = dr[0].intValue();
+            trace.add("Frac step: frac*" + toBase + " = " + Rational.of(rem.multiply(base), den).toDecimalString(mc) + " -> digit " + d);
             fracSb.append(Bases.digitToChar(d));
-            frac = frac.subtract(new BigDecimal(digit), mc);
+            rem = dr[1];
         }
-        // A fraction that does not end within the limit is cut, not rounded
-        if (frac.compareTo(BigDecimal.ZERO) > 0) trace.add("Fraction truncated to " + maxFracDigits + " digits");
-        String res = (negative ? "-" : "") + intStr + (fracSb.length() == 0 ? "" : "." + fracSb);
+        String fraction;
+        if (repeatFrom >= 0) {
+            int period = fracSb.length() - repeatFrom;
+            trace.add("Remainder repeats: digits from position " + (repeatFrom + 1) + " repeat forever (period " + period + ")");
+            fraction = fracSb.substring(0, repeatFrom) + "(" + fracSb.substring(repeatFrom) + ")";
+        } else {
+            // A fraction that neither ends nor repeats within the limit is cut, not rounded
+            if (rem.signum() != 0) trace.add("Fraction truncated to " + maxFracDigits + " digits");
+            fraction = fracSb.toString();
+        }
+        String res = (negative ? "-" : "") + intStr + (fraction.isEmpty() ? "" : "." + fraction);
         trace.add("Result: " + res);
         return res;
     }
@@ -135,9 +180,10 @@ public final class Converter {
 
     /** Like {@link #convert(String, int, int, Trace)}, with at most maxFracDigits digits after the point. */
     public static String convert(String value, int fromBase, int toBase, Trace trace, int maxFracDigits) {
-        MathContext mc = new MathContext(50, RoundingMode.HALF_UP);
-        if (value.contains(".")) {
-            BigDecimal dec = parseDecimal(value, fromBase, trace, mc);
+        // Values are exact; this only rounds non-terminating decimals shown in the trace
+        MathContext mc = new MathContext(15, RoundingMode.HALF_UP);
+        if (value.contains(".") || value.contains("(")) {
+            Rational dec = parseRational(value, fromBase, trace, mc);
             return toBase(dec, toBase, trace, maxFracDigits, mc);
         } else {
             BigInteger dec = parse(value, fromBase, trace);
@@ -153,21 +199,21 @@ public final class Converter {
     /** Like {@link #operate(String, int, String, int, char, int, Trace)}, with at most maxFracDigits digits after the point. */
     public static String operate(String a, int baseA, String b, int baseB, char op, int resultBase, Trace trace, int maxFracDigits) {
         trace.add("Operation: '" + a + "' (base " + baseA + ") " + op + " '" + b + "' (base " + baseB + ") -> base " + resultBase);
-        MathContext mc = new MathContext(50, RoundingMode.HALF_UP);
-        boolean aIsFrac = a.contains(".");
-        boolean bIsFrac = b.contains(".");
+        // Values are exact; this only rounds non-terminating decimals shown in the trace
+        MathContext mc = new MathContext(15, RoundingMode.HALF_UP);
+        boolean aIsFrac = a.contains(".") || a.contains("(");
+        boolean bIsFrac = b.contains(".") || b.contains("(");
         if (aIsFrac || bIsFrac || op == '/') {
-            BigDecimal A = parseDecimal(a, baseA, trace, mc);
-            BigDecimal B = parseDecimal(b, baseB, trace, mc);
-            BigDecimal R;
+            Rational A = parseRational(a, baseA, trace, mc);
+            Rational B = parseRational(b, baseB, trace, mc);
+            Rational R;
             switch (op) {
-                case '+': R = A.add(B, mc); break;
-                case '-': R = A.subtract(B, mc); break;
-                case '*': R = A.multiply(B, mc); break;
+                case '+': R = A.add(B); break;
+                case '-': R = A.subtract(B); break;
+                case '*': R = A.multiply(B); break;
                 case '/':
-                    if (B.compareTo(BigDecimal.ZERO) == 0) throw new ArithmeticException("Division by zero");
-                    R = A.divide(B, mc);
-                    trace.add("Floating division: " + A + " / " + B + " = " + R.toPlainString());
+                    R = A.divide(B);
+                    trace.add("Floating division: " + A.toDecimalString(mc) + " / " + B.toDecimalString(mc) + " = " + R.toDecimalString(mc));
                     break;
                 default: throw new IllegalArgumentException("Unsupported op: " + op);
             }

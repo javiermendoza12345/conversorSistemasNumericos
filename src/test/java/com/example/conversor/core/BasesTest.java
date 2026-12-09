@@ -30,6 +30,21 @@ class BasesTest {
     }
 
     @Test
+    void acceptsARepeatingBlockAtTheEnd() {
+        assertTrue(Bases.isValid("0.(3)", 10));
+        assertTrue(Bases.isValid("-1.0(0011)", 2));
+        assertFalse(Bases.isValid("0.(3", 10));
+        assertFalse(Bases.isValid("0.()", 10));
+        assertFalse(Bases.isValid("(3)", 10));
+        assertFalse(Bases.isValid("0.(3)1", 10));
+        assertFalse(Bases.isValid("0.(2)", 2));
+        assertTrue(Bases.isValidPartial("0.(", 10));
+        assertTrue(Bases.isValidPartial("0.1(6", 10));
+        assertFalse(Bases.isValidPartial("1(", 10));
+        assertFalse(Bases.isValidPartial("0.((", 10));
+    }
+
+    @Test
     void acceptsTextBeingTyped() {
         assertTrue(Bases.isValidPartial("", 2));
         assertTrue(Bases.isValidPartial("-", 2));

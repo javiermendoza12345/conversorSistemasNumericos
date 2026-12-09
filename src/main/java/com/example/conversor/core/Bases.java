@@ -25,24 +25,45 @@ public final class Bases {
         return (char) ('A' + (d - 10));
     }
 
-    /** Complete number for a base: optional leading '-', at most one '.', and valid digits. */
+    /**
+     * Complete number for a base: optional leading '-', at most one '.', and valid digits. The
+     * fraction may end with a repeating block in parentheses, e.g. "0.1(6)".
+     */
     public static boolean isValid(String s, int base) {
         if (s == null || s.isEmpty()) return false;
-        return isValidPartial(s.trim(), base);
+        String t = s.trim();
+        if (!isValidPartial(t, base)) return false;
+        // An opened repeating block must be closed
+        return t.indexOf('(') < 0 || t.endsWith(")");
     }
 
     /**
-     * Text that is still being typed: like {@link #isValid} but empty text, a lone '-' or '.'
-     * are accepted, and surrounding spaces are not.
+     * Text that is still being typed: like {@link #isValid} but empty text, a lone '-' or '.' and an
+     * unclosed repeating block are accepted, and surrounding spaces are not.
      */
     public static boolean isValidPartial(String s, int base) {
         if (s == null) return true;
         String t = s.startsWith("-") ? s.substring(1) : s;
-        int dots = 0;
+        boolean dot = false;
+        int open = -1;
+        boolean closed = false;
         for (int i = 0; i < t.length(); i++) {
             char c = t.charAt(i);
+            if (closed) return false;
             if (c == '.') {
-                if (++dots > 1) return false;
+                if (dot || open >= 0) return false;
+                dot = true;
+                continue;
+            }
+            if (c == '(') {
+                if (!dot || open >= 0) return false;
+                open = i;
+                continue;
+            }
+            if (c == ')') {
+                // The block needs at least one digit
+                if (open < 0 || i == open + 1) return false;
+                closed = true;
                 continue;
             }
             try {

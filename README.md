@@ -10,15 +10,16 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
 | --- | --- |
 | ![Conversión en modo oscuro](docs/capturas/oscuro-conversion.png) | ![Operaciones en modo oscuro](docs/capturas/oscuro-operaciones.png) |
 
-| Historial |
-| --- |
-| ![Historial en modo oscuro](docs/capturas/oscuro-historial.png) |
+| Historial | Fracción periódica |
+| --- | --- |
+| ![Historial en modo oscuro](docs/capturas/oscuro-historial.png) | ![1 ÷ 7 = 0.(142857) en modo claro](docs/capturas/claro-periodica.png) |
 
 ## Características
 
 - **Conversión entre bases 2..36**, usando las letras A..Z para dígitos mayores que 9. Las bases comunes muestran su nombre (Binario, Octal, Decimal, Hexadecimal).
 - **Parte fraccionaria** con punto decimal (por ejemplo `101101.1`₂ → `2D.8`₁₆) y un **máximo de dígitos fraccionarios configurable** (de 1 a 50, 20 por defecto).
-- **Operaciones** (+, −, ×, ÷) entre dos números en bases diferentes, con el resultado en la base que elijas. La división se calcula con `BigDecimal`.
+- **Fracciones periódicas**: se detectan y el periodo se escribe entre paréntesis (`1 ÷ 3` = `0.(3)`, `0.1`₁₀ → `0.0(0011)`₂). También se pueden escribir así en los campos, por ejemplo `0.1(6)`.
+- **Operaciones** (+, −, ×, ÷) entre dos números en bases diferentes, con el resultado en la base que elijas. Los cálculos con parte fraccionaria y las divisiones usan fracciones exactas.
 - **Traza paso a paso** de cada conversión u operación (parte entera y fraccionaria), pensada para aprender el procedimiento. La traza resalta cada tipo de línea:
   - las **etapas** del cálculo en color de acento;
   - los **pasos** con sangría, con el **dígito que produce cada paso** en naranja (`rem 13`, `-> digit 8`, `+ 1`);
@@ -68,6 +69,7 @@ src/main/java/com/example/conversor/
 ├── core/                 Lógica sin interfaz: conversiones, operaciones y traza
 │   ├── Converter.java
 │   ├── Bases.java        Dígitos, validación y descripción de cada base
+│   ├── Rational.java     Fracción exacta para la parte fraccionaria
 │   └── Trace.java
 ├── config/Config.java    Preferencias, sesión e historial guardados
 ├── history/              Historial de conversiones y operaciones
@@ -132,12 +134,11 @@ Con el selector **Velocidad** (0.5×, 1×, 2×, 4×) eliges cuánto tarda cada p
 ## Precisión y límites
 
 - La parte fraccionaria del resultado tiene como máximo los dígitos indicados en **Máx. dígitos fraccionarios** (20 por defecto, de 1 a 50). El valor es el mismo en Conversión y Operaciones; si hay un resultado a la vista, se recalcula al cambiarlo.
-- Si la fracción no termina dentro del límite, se corta (no se redondea) y la traza lo indica con `Fraction truncated to N digits`.
-- Los cálculos internos usan `BigDecimal` con 50 cifras significativas.
-
-## Mejoras futuras
-
-- Detectar y representar fracciones periódicas.
+- Los números con parte fraccionaria se representan como fracciones exactas (numerador y denominador con `BigInteger`), así que no hay errores de redondeo internos.
+- Al convertir la parte fraccionaria se multiplica el resto por la base; si un resto se repite, los dígitos desde su primera aparición forman el periodo y se escriben entre paréntesis. La traza lo indica con `Remainder repeats: digits from position N repeat forever (period P)`.
+- Si la fracción no termina ni completa su periodo dentro del límite, se corta (no se redondea) y la traza lo indica con `Fraction truncated to N digits`. Ocurre con periodos muy largos, como el de 1/97 (96 dígitos).
+- En los campos, el periodo va al final de la parte fraccionaria y entre paréntesis: `0.(3)`, `-1.0(0011)`.
+- En la traza, los valores que no terminan se muestran con 15 cifras seguidas de "…" y su fracción exacta, por ejemplo `(= 1/6)`.
 
 ## Licencia
 
