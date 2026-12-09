@@ -10,6 +10,10 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
 | --- | --- |
 | ![Conversión en modo oscuro](docs/capturas/oscuro-conversion.png) | ![Operaciones en modo oscuro](docs/capturas/oscuro-operaciones.png) |
 
+| Historial |
+| --- |
+| ![Historial en modo oscuro](docs/capturas/oscuro-historial.png) |
+
 ## Características
 
 - **Conversión entre bases 2..36**, usando las letras A..Z para dígitos mayores que 9. Las bases comunes muestran su nombre (Binario, Octal, Decimal, Hexadecimal).
@@ -23,12 +27,16 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
   Al hacer clic en una línea queda marcada, para seguir el cálculo con más facilidad.
 - **Modo paso a paso**: la traza puede revelarse línea por línea, manualmente o en reproducción automática, con un contador "Paso N de M".
 - **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
+- **Historial** de las últimas 50 conversiones y operaciones, con su hora. Al hacer clic en una entrada se repite el cálculo.
+- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
 - **Interfaz moderna**:
-  - Pestañas para Conversión y Operaciones, con la traza siempre visible a la derecha.
+  - Pestañas para Conversión, Operaciones e Historial, con la traza siempre visible a la derecha.
   - El resultado aparece en la propia tarjeta, con botón para copiarlo.
   - Botón ⇄ para intercambiar las bases y reutilizar el resultado como nueva entrada.
   - Modo claro y oscuro, que se cambian con el botón de luna/sol del encabezado.
-- **Idiomas**: español, inglés, portugués y chino. El idioma y el tema se recuerdan entre sesiones (en `~/.conversor.properties`).
+- **Idiomas**: español, inglés, portugués y chino.
+
+La configuración, la sesión y el historial se guardan en `~/.conversor.properties`.
 
 ## Requisitos
 
@@ -61,12 +69,13 @@ src/main/java/com/example/conversor/
 │   ├── Converter.java
 │   ├── Bases.java        Dígitos, validación y descripción de cada base
 │   └── Trace.java
-├── config/Config.java    Preferencias guardadas (idioma y tema)
+├── config/Config.java    Preferencias, sesión e historial guardados
+├── history/              Historial de conversiones y operaciones
 ├── i18n/                 Idiomas y textos traducidos
 └── ui/
     ├── MainWindow.java   Ventana: encabezado, pestañas y traza
     ├── HeaderBar.java, HelpDialog.java
-    ├── ConversionPanel.java, OperationsPanel.java
+    ├── ConversionPanel.java, OperationsPanel.java, HistoryPanel.java
     ├── trace/            Visor de la traza, resaltado y modo paso a paso
     ├── components/       Botones, tarjetas, campos y combos con estilo propio
     ├── icons/            Iconos dibujados con Java2D
@@ -89,6 +98,11 @@ Para añadir o corregir un texto basta con editar los archivos `messages*.proper
 1. Escribe **A** y **B** y elige la base de cada uno.
 2. Selecciona la operación (+, −, ×, ÷) y la **Base del resultado**.
 3. Pulsa **Calcular** o Enter en cualquiera de los dos campos.
+
+**Historial**
+1. La pestaña **Historial** muestra las conversiones y operaciones correctas, de la más reciente a la más antigua.
+2. Haz clic en una entrada para cargarla en su pestaña y repetir el cálculo. Si repites un cálculo, sube al primer lugar en lugar de duplicarse.
+3. **Borrar historial** lo vacía.
 
 **Encabezado**
 - **Idioma**: cambia el idioma de toda la interfaz.

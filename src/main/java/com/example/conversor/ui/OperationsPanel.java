@@ -3,6 +3,8 @@ package com.example.conversor.ui;
 import com.example.conversor.core.Bases;
 import com.example.conversor.core.Converter;
 import com.example.conversor.core.Trace;
+import com.example.conversor.history.History;
+import com.example.conversor.history.HistoryEntry;
 import com.example.conversor.i18n.Messages;
 import com.example.conversor.ui.components.BaseInputFilter;
 import com.example.conversor.ui.components.Card;
@@ -12,6 +14,7 @@ import com.example.conversor.ui.components.SegmentButton;
 import com.example.conversor.ui.support.Texts;
 import com.example.conversor.ui.trace.TracePanel;
 
+import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -22,6 +25,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.util.Collections;
+import java.util.Map;
 
 import static com.example.conversor.ui.components.Widgets.*;
 import static com.example.conversor.ui.support.Palette.BORDER;
@@ -37,10 +42,12 @@ public class OperationsPanel extends Card {
     private final ButtonGroup opGroup = new ButtonGroup();
     private final ResultBox opResult = new ResultBox();
     private final TracePanel trace;
+    private final History history;
 
-    public OperationsPanel(TracePanel trace) {
+    public OperationsPanel(TracePanel trace, History history) {
         super(() -> CARD, () -> BORDER, 16);
         this.trace = trace;
+        this.history = history;
         baseAList.setName("list.A");
         baseBList.setName("list.B");
         resultBaseList.setName("list.result");
@@ -86,12 +93,58 @@ public class OperationsPanel extends Card {
 
         BaseInputFilter.install(aField, baseAList);
         BaseInputFilter.install(bField, baseBList);
-        opBtn.addActionListener(e -> calculate());
-        aField.addActionListener(e -> calculate());
-        bField.addActionListener(e -> calculate());
+        opBtn.addActionListener(e -> calculate(true));
+        aField.addActionListener(e -> calculate(true));
+        bField.addActionListener(e -> calculate(true));
     }
 
     public void focusInput() { aField.requestFocusInWindow(); }
+
+    /** Adds the inputs, bases and operator (and whether a result is shown) to the state saved on exit. */
+    public void saveState(Map<String, String> state) {
+        state.put("op.a", aField.getText());
+        state.put("op.baseA", String.valueOf(baseAList.getSelectedItem()));
+        state.put("op.b", bField.getText());
+        state.put("op.baseB", String.valueOf(baseBList.getSelectedItem()));
+        state.put("op.resultBase", String.valueOf(resultBaseList.getSelectedItem()));
+        state.put("op.operator", opGroup.getSelection().getActionCommand());
+        state.put("op.computed", String.valueOf(opResult.lastResult() != null));
+    }
+
+    /** Restores the saved inputs; returns whether a result was shown, so it can be recalculated. */
+    public boolean restoreState(Map<String, String> state) {
+        ConversionPanel.selectBase(baseAList, state.get("op.baseA"));
+        ConversionPanel.selectBase(baseBList, state.get("op.baseB"));
+        ConversionPanel.selectBase(resultBaseList, state.get("op.resultBase"));
+        selectOperator(state.get("op.operator"));
+        // Set after the bases: each field only accepts digits of its base
+        if (state.get("op.a") != null) aField.setText(state.get("op.a"));
+        if (state.get("op.b") != null) bField.setText(state.get("op.b"));
+        return "true".equals(state.get("op.computed"));
+    }
+
+    /** Fills in an operation from the history and runs it again. */
+    public void load(HistoryEntry e) {
+        aField.setText("");
+        bField.setText("");
+        baseAList.setSelectedItem(e.baseA());
+        baseBList.setSelectedItem(e.baseB());
+        resultBaseList.setSelectedItem(e.resultBase());
+        selectOperator(String.valueOf(e.op()));
+        aField.setText(e.a());
+        bField.setText(e.b());
+        calculate(false);
+    }
+
+    /** Recalculates the current inputs without adding them to the history. */
+    public void recalculate() { calculate(false); }
+
+    private void selectOperator(String command) {
+        if (command == null) return;
+        for (AbstractButton b : Collections.list(opGroup.getElements())) {
+            if (b.getActionCommand().equals(command)) b.setSelected(true);
+        }
+    }
 
     // Adds "label / base label", "field / base combo" and the allowed-chars hint starting at the given row
     private void addOperandRows(GridBagConstraints r, int row, String labelKey, String baseKey,
@@ -107,7 +160,7 @@ public class OperationsPanel extends Card {
         add(allowed, r);
     }
 
-    private void calculate() {
+    private void calculate(boolean record) {
         try {
             String a = aField.getText().trim();
             String b = bField.getText().trim();
@@ -127,6 +180,7 @@ public class OperationsPanel extends Card {
             steps.add("\n" + Messages.get("result") + res);
             trace.show(steps.toString(), false);
             opResult.showResult(res, bR);
+            if (record) history.add(HistoryEntry.operation(System.currentTimeMillis(), a, bA, op, b, bB, bR, res));
         } catch (Exception ex) {
             String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
             trace.show(Messages.get("error.prefix") + msg, true);

@@ -3,6 +3,8 @@ package com.example.conversor.ui;
 import com.example.conversor.core.Bases;
 import com.example.conversor.core.Converter;
 import com.example.conversor.core.Trace;
+import com.example.conversor.history.History;
+import com.example.conversor.history.HistoryEntry;
 import com.example.conversor.i18n.Messages;
 import com.example.conversor.ui.components.BaseInputFilter;
 import com.example.conversor.ui.components.Card;
@@ -19,6 +21,7 @@ import javax.swing.border.EmptyBorder;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.Map;
 
 import static com.example.conversor.ui.components.Widgets.*;
 import static com.example.conversor.ui.support.Palette.BORDER;
@@ -31,10 +34,12 @@ public class ConversionPanel extends Card {
     private final JComboBox<Integer> toBaseList = baseCombo(10);
     private final ResultBox convResult = new ResultBox();
     private final TracePanel trace;
+    private final History history;
 
-    public ConversionPanel(TracePanel trace) {
+    public ConversionPanel(TracePanel trace, History history) {
         super(() -> CARD, () -> BORDER, 16);
         this.trace = trace;
+        this.history = history;
         fromBaseList.setName("list.from");
         toBaseList.setName("list.to");
         JLabel allowedTopLabel = hint("allowed.top");
@@ -66,14 +71,44 @@ public class ConversionPanel extends Card {
         c.gridy = 8; c.insets = new Insets(0, 0, 0, 0); add(convResult, c);
 
         BaseInputFilter.install(inputField, fromBaseList);
-        convertBtn.addActionListener(e -> convert());
-        inputField.addActionListener(e -> convert());
+        convertBtn.addActionListener(e -> convert(true));
+        inputField.addActionListener(e -> convert(true));
         swapBtn.addActionListener(e -> swapBases());
     }
 
     public void focusInput() { inputField.requestFocusInWindow(); }
 
-    private void convert() {
+    /** Adds the inputs (and whether a result is shown) to the state saved on exit. */
+    public void saveState(Map<String, String> state) {
+        state.put("conv.value", inputField.getText());
+        state.put("conv.from", String.valueOf(fromBaseList.getSelectedItem()));
+        state.put("conv.to", String.valueOf(toBaseList.getSelectedItem()));
+        state.put("conv.computed", String.valueOf(convResult.lastResult() != null));
+    }
+
+    /** Restores the saved inputs; returns whether a result was shown, so it can be recalculated. */
+    public boolean restoreState(Map<String, String> state) {
+        selectBase(fromBaseList, state.get("conv.from"));
+        selectBase(toBaseList, state.get("conv.to"));
+        // Set after the bases: the field only accepts digits of the origin base
+        String value = state.get("conv.value");
+        if (value != null) inputField.setText(value);
+        return "true".equals(state.get("conv.computed"));
+    }
+
+    /** Fills in a conversion from the history and runs it again. */
+    public void load(HistoryEntry e) {
+        inputField.setText("");
+        fromBaseList.setSelectedItem(e.baseA());
+        toBaseList.setSelectedItem(e.resultBase());
+        inputField.setText(e.a());
+        convert(false);
+    }
+
+    /** Recalculates the current inputs without adding them to the history. */
+    public void recalculate() { convert(false); }
+
+    private void convert(boolean record) {
         try {
             String value = inputField.getText().trim();
             Integer fSel = (Integer) fromBaseList.getSelectedItem();
@@ -87,6 +122,7 @@ public class ConversionPanel extends Card {
             steps.add("\n" + Messages.get("final") + res);
             trace.show(steps.toString(), false);
             convResult.showResult(res, t);
+            if (record) history.add(HistoryEntry.conversion(System.currentTimeMillis(), value, f, t, res));
         } catch (Exception ex) {
             String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
             trace.show(Messages.get("error.prefix") + msg, true);
@@ -105,5 +141,12 @@ public class ConversionPanel extends Card {
             convResult.clear();
         }
         inputField.requestFocusInWindow();
+    }
+
+    static void selectBase(JComboBox<Integer> combo, String saved) {
+        try {
+            int base = Integer.parseInt(saved);
+            if (base >= Bases.MIN && base <= Bases.MAX) combo.setSelectedItem(base);
+        } catch (NumberFormatException ignore) {}
     }
 }
