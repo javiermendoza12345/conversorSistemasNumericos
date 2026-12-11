@@ -1,5 +1,6 @@
 package com.example.conversor.ui.trace;
 
+import com.example.conversor.core.Trace;
 import com.example.conversor.i18n.Messages;
 import com.example.conversor.ui.components.Card;
 import com.example.conversor.ui.components.FlatButton;
@@ -33,6 +34,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static com.example.conversor.ui.components.Widgets.*;
 import static com.example.conversor.ui.support.Palette.*;
@@ -76,6 +78,8 @@ public class TracePanel extends Card {
         bg(traceArea, () -> TRACE_BG);
         styleText(traceArea);
         traceArea.setMargin(new Insets(14, 16, 14, 16));
+        // On a language change the trace shown is written again in the new language
+        Texts.bindRefresh(traceArea, traceArea::relocalize);
         JScrollPane traceScroll = bg(new JScrollPane(traceArea), () -> TRACE_BG);
         traceScroll.setBorder(new LineRoleBorder());
         bg(traceScroll.getViewport(), () -> TRACE_BG);
@@ -92,8 +96,15 @@ public class TracePanel extends Card {
         add(footer, BorderLayout.SOUTH);
     }
 
-    /** Shows a new trace (or an error message) in full. */
-    public void show(String text, boolean error) { traceArea.show(text, error); }
+    /** Shows a new trace in full, followed by the final line (label key and result). */
+    public void show(Trace trace, String finalKey, String result) {
+        traceArea.show(() -> TraceLine.render(trace, Messages.get(finalKey) + result));
+    }
+
+    /** Shows an error instead of a trace. */
+    public void showError(Supplier<String> message) {
+        traceArea.show(() -> TraceLine.error(Messages.get("error.prefix") + message.get()));
+    }
 
     /** Adds the playback speed to the state saved on exit. */
     public void saveState(Map<String, String> state) {

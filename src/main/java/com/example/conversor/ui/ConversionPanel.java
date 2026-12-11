@@ -5,7 +5,6 @@ import com.example.conversor.core.Converter;
 import com.example.conversor.core.Trace;
 import com.example.conversor.history.History;
 import com.example.conversor.history.HistoryEntry;
-import com.example.conversor.i18n.Messages;
 import com.example.conversor.ui.components.BaseInputFilter;
 import com.example.conversor.ui.components.Card;
 import com.example.conversor.ui.components.FlatButton;
@@ -120,20 +119,18 @@ public class ConversionPanel extends Card {
             String value = inputField.getText().trim();
             Integer fSel = (Integer) fromBaseList.getSelectedItem();
             Integer tSel = (Integer) toBaseList.getSelectedItem();
-            if (fSel == null || tSel == null) throw new IllegalArgumentException(Messages.get("error.selectBases"));
+            if (fSel == null || tSel == null) throw new UserError("error.selectBases");
             int f = fSel;
             int t = tSel;
-            if (!Bases.isValid(value, f)) throw new IllegalArgumentException(Messages.get("error.invalidNumberForBase") + f);
+            if (!Bases.isValid(value, f)) throw new UserError("error.invalidNumberForBase", f);
             Trace steps = new Trace();
             String res = Converter.convert(value, f, t, steps, fractionDigits.get());
-            steps.add("\n" + Messages.get("final") + res);
-            trace.show(steps.toString(), false);
+            trace.show(steps, "final", res);
             convResult.showResult(res, t);
             if (record) history.add(HistoryEntry.conversion(System.currentTimeMillis(), value, f, t, res));
         } catch (Exception ex) {
-            String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
-            trace.show(Messages.get("error.prefix") + msg, true);
-            convResult.showError(msg);
+            trace.showError(UserError.messageOf(ex));
+            convResult.showError(UserError.messageOf(ex));
         }
     }
 

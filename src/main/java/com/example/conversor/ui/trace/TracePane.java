@@ -15,7 +15,9 @@ import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static com.example.conversor.ui.support.Palette.*;
 
@@ -25,7 +27,9 @@ import static com.example.conversor.ui.support.Palette.*;
  * The trace can also be revealed one step (non-blank line) at a time.
  */
 public class TracePane extends JTextPane implements Themeable {
-    private String text = "";
+    // Builds the lines in the current language; called again when the language changes
+    private Supplier<List<TraceLine>> source = Collections::emptyList;
+    private List<TraceLine> lines = Collections.emptyList();
     private boolean error;
     private boolean updating;
     private Object lineTag;
@@ -52,23 +56,29 @@ public class TracePane extends JTextPane implements Themeable {
         addCaretListener(e -> { if (!updating) markCaretLine(); });
     }
 
-    public void show(String text, boolean error) {
-        this.text = text == null ? "" : text;
-        this.error = error;
+    public void show(Supplier<List<TraceLine>> source) {
+        this.source = source;
+        lines = source.get();
+        error = lines.stream().anyMatch(l -> l.kind() == TraceLine.Kind.ERROR);
         stepLines.clear();
-        String[] lines = this.text.split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-            if (!lines[i].trim().isEmpty()) stepLines.add(i);
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).kind() != TraceLine.Kind.BLANK) stepLines.add(i);
         }
         current = -1;
         refresh();
         onStepChange.run();
     }
 
-    public void clear() { show("", false); }
+    public void clear() { show(Collections::emptyList); }
+
+    /** Shows the same trace in the current language, at the same step. */
+    public void relocalize() {
+        lines = source.get();
+        refresh();
+    }
 
     /** The whole trace, even while only some steps are visible. */
-    public String fullText() { return text; }
+    public String fullText() { return TraceLine.text(lines); }
 
     public void setOnStepChange(Runnable r) { onStepChange = r; }
 
@@ -117,18 +127,16 @@ public class TracePane extends JTextPane implements Themeable {
         StyleConstants.setFontFamily(base, getFont().getFamily());
         StyleConstants.setFontSize(base, getFont().getSize());
         StyleConstants.setForeground(base, TEXT);
-        String[] lines = text.split("\n", -1);
-        int last = TraceLine.lastNonBlank(lines);
         // While stepping, only the lines up to the current step are shown
-        int limit = isStepping() ? stepLines.get(current) : lines.length - 1;
+        int limit = isStepping() ? stepLines.get(current) : lines.size() - 1;
         try {
             for (int i = 0; i <= limit; i++) {
-                String line = lines[i];
+                String line = lines.get(i).text();
                 int start = doc.getLength();
                 SimpleAttributeSet chars = new SimpleAttributeSet(base);
                 SimpleAttributeSet para = new SimpleAttributeSet();
-                TraceLine.Kind kind = error ? null : TraceLine.kind(line, i, last);
-                if (error) {
+                TraceLine.Kind kind = lines.get(i).kind();
+                if (kind == TraceLine.Kind.ERROR) {
                     StyleConstants.setForeground(chars, ERROR_FG);
                 } else if (kind == TraceLine.Kind.FINAL) {
                     StyleConstants.setBold(chars, true);
@@ -148,7 +156,7 @@ public class TracePane extends JTextPane implements Themeable {
                 }
                 doc.insertString(start, i < limit ? line + "\n" : line, chars);
                 doc.setParagraphAttributes(start, line.length(), para, false);
-                if (kind == TraceLine.Kind.STEP) highlightDigit(doc, start, line, chars);
+                if (kind == TraceLine.Kind.STEP) highlightDigit(doc, start, lines.get(i).digitSpan(), chars);
                 useFallbackFont(doc, start, line);
             }
         } catch (BadLocationException ignore) {}
@@ -172,8 +180,7 @@ public class TracePane extends JTextPane implements Themeable {
         }
     }
 
-    private static void highlightDigit(StyledDocument doc, int start, String line, SimpleAttributeSet chars) {
-        int[] span = TraceLine.digitSpan(line);
+    private static void highlightDigit(StyledDocument doc, int start, int[] span, SimpleAttributeSet chars) {
         if (span == null) return;
         SimpleAttributeSet d = new SimpleAttributeSet(chars);
         StyleConstants.setBold(d, true);
@@ -211,7 +218,7 @@ public class TracePane extends JTextPane implements Themeable {
         Highlighter h = getHighlighter();
         if (lineTag != null) h.removeHighlight(lineTag);
         lineTag = null;
-        if (!text.isEmpty()) {
+        if (!lines.isEmpty()) {
             Element line = getDocument().getDefaultRootElement().getElement(lineIndex);
             try {
                 lineTag = h.addHighlight(line.getStartOffset(), line.getEndOffset(), linePainter);

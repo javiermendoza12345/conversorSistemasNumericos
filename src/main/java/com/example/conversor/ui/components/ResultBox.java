@@ -10,6 +10,7 @@ import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
+import java.util.function.Supplier;
 
 import static com.example.conversor.ui.support.Palette.*;
 import static com.example.conversor.ui.support.Themes.fg;
@@ -22,6 +23,8 @@ public class ResultBox extends Card {
     private final JLabel baseTag = new JLabel();
     private final FlatButton copyBtn = FlatButton.secondary();
     private String result;
+    // Shown error, looked up again when the language changes
+    private Supplier<String> error;
 
     public ResultBox() {
         super(() -> PRIMARY_SOFT, () -> PRIMARY_LINE, 12);
@@ -39,6 +42,7 @@ public class ResultBox extends Card {
         Texts.bind(copyBtn, "button.copy");
         copyBtn.setEnabled(false);
         copyBtn.addActionListener(e -> Widgets.copyToClipboard(result));
+        Texts.bindRefresh(this, () -> { if (error != null) value.setText(error.get()); });
 
         JPanel valueRow = new JPanel(new BorderLayout(8, 0));
         valueRow.setOpaque(false);
@@ -61,6 +65,7 @@ public class ResultBox extends Card {
 
     public void clear() {
         result = null;
+        error = null;
         setColors(() -> PRIMARY_SOFT, () -> PRIMARY_LINE);
         value.setFont(Fonts.code(Font.BOLD, 22));
         fg(value, () -> MUTED);
@@ -71,6 +76,7 @@ public class ResultBox extends Card {
 
     public void showResult(String res, int base) {
         result = res;
+        error = null;
         setColors(() -> PRIMARY_SOFT, () -> PRIMARY_LINE);
         value.setFont(Fonts.code(Font.BOLD, 22));
         fg(value, () -> ACCENT_TEXT);
@@ -80,12 +86,15 @@ public class ResultBox extends Card {
         copyBtn.setEnabled(true);
     }
 
-    public void showError(String msg) {
+    public void showError(String msg) { showError(() -> msg); }
+
+    public void showError(Supplier<String> message) {
         result = null;
+        error = message;
         setColors(() -> ERROR_SOFT, () -> ERROR_LINE);
         value.setFont(Fonts.ui(Font.PLAIN, 14));
         fg(value, () -> ERROR_FG);
-        value.setText(msg);
+        value.setText(message.get());
         value.setCaretPosition(0);
         baseTag.setText("");
         copyBtn.setEnabled(false);

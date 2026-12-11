@@ -1,10 +1,16 @@
 package com.example.conversor.ui.trace;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import com.example.conversor.core.Trace;
+import com.example.conversor.core.TraceKey;
+import com.example.conversor.i18n.Messages;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * Recognizes the kinds of lines written by the Converter trace, so the viewer can style them.
+ * One line of the trace as shown: its text in the current language, its kind (for styling) and
+ * where the digit produced by the step is.
  */
 public final class TraceLine {
     public enum Kind {
@@ -14,43 +20,80 @@ public final class TraceLine {
         STEP,
         /** Intermediate "Result ..." line */
         RESULT,
-        /** Last non-blank line: the final answer */
+        /** The final answer */
         FINAL,
-        BLANK
+        BLANK,
+        ERROR
     }
 
-    // Group 1 is the digit (or value) produced by the step
-    private static final Pattern[] DIGIT_PATTERNS = {
-            Pattern.compile("rem (\\S+)$"),
-            Pattern.compile("-> digit (\\S+)$"),
-            Pattern.compile("^(?:Int )?[Ss]tep: acc=\\S+ \\* \\d+ \\+ (\\S+)$"),
-            Pattern.compile("^Frac step: add (\\S+)/"),
-            Pattern.compile("division: .* = (\\S+)$"),
-    };
+    // Wrap the digit while formatting, to find it in the text whatever the language puts around it
+    private static final char DIGIT_START = '\u0001';
+    private static final char DIGIT_END = '\u0002';
 
-    private TraceLine() {}
+    private final String text;
+    private final Kind kind;
+    private final int[] digitSpan;
 
-    /** Index of the last non-blank line (0 when there is none). */
-    public static int lastNonBlank(String[] lines) {
-        int last = lines.length - 1;
-        while (last > 0 && lines[last].trim().isEmpty()) last--;
-        return last;
+    private TraceLine(String text, Kind kind, int[] digitSpan) {
+        this.text = text;
+        this.kind = kind;
+        this.digitSpan = digitSpan;
     }
 
-    public static Kind kind(String line, int index, int lastNonBlank) {
-        if (index == lastNonBlank && index > 0) return Kind.FINAL;
-        if (line.startsWith("Parsing") || line.startsWith("Converting") || line.startsWith("Operation:")) return Kind.STAGE;
-        if (line.startsWith("Result")) return Kind.RESULT;
-        if (line.trim().isEmpty()) return Kind.BLANK;
-        return Kind.STEP;
+    public String text() { return text; }
+
+    public Kind kind() { return kind; }
+
+    /** Start and end of the digit this step produces, or null when it has none. */
+    public int[] digitSpan() { return digitSpan; }
+
+    /** The trace steps in the current language, a blank line and the final line. */
+    public static List<TraceLine> render(Trace trace, String finalLine) {
+        List<TraceLine> lines = new ArrayList<>();
+        for (Trace.Step step : trace.entries()) lines.add(of(step, template(step.key())));
+        lines.add(new TraceLine("", Kind.BLANK, null));
+        lines.add(new TraceLine(finalLine, Kind.FINAL, null));
+        return lines;
     }
 
-    /** Start and end of the digit a step line produces, or null when the line has none. */
-    public static int[] digitSpan(String line) {
-        for (Pattern p : DIGIT_PATTERNS) {
-            Matcher m = p.matcher(line);
-            if (m.find()) return new int[] {m.start(1), m.end(1)};
+    public static List<TraceLine> error(String message) {
+        return Collections.singletonList(new TraceLine(message, Kind.ERROR, null));
+    }
+
+    /** Plain text of the lines, one per row. */
+    public static String text(List<TraceLine> lines) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.size(); i++) {
+            if (i > 0) sb.append('\n');
+            sb.append(lines.get(i).text);
         }
-        return null;
+        return sb.toString();
+    }
+
+    /** Template for a kind of line in the current language, falling back to English. */
+    static String template(TraceKey key) {
+        String name = "trace." + key.name();
+        String t = Messages.get(name);
+        return t.equals(name) ? key.english() : t;
+    }
+
+    static TraceLine of(Trace.Step step, String template) {
+        Kind kind;
+        switch (step.key().role()) {
+            case STAGE: kind = Kind.STAGE; break;
+            case RESULT: kind = Kind.RESULT; break;
+            default: kind = Kind.STEP;
+        }
+        int d = step.key().digitArg();
+        if (d < 0) return new TraceLine(step.format(template), kind, null);
+        Object[] args = step.args().toArray();
+        args[d] = DIGIT_START + step.args().get(d) + DIGIT_END;
+        String marked = String.format(template, args);
+        int start = marked.indexOf(DIGIT_START);
+        int end = marked.indexOf(DIGIT_END);
+        String text = marked.replace(String.valueOf(DIGIT_START), "").replace(String.valueOf(DIGIT_END), "");
+        // A template that leaves out the digit just gets no highlight
+        int[] span = start >= 0 && end > start ? new int[] {start, end - 1} : null;
+        return new TraceLine(text, kind, span);
     }
 }

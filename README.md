@@ -22,7 +22,7 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
 - **Operaciones** (+, −, ×, ÷) entre dos números en bases diferentes, con el resultado en la base que elijas. Los cálculos con parte fraccionaria y las divisiones usan fracciones exactas.
 - **Traza paso a paso** de cada conversión u operación (parte entera y fraccionaria), pensada para aprender el procedimiento. La traza resalta cada tipo de línea:
   - las **etapas** del cálculo en color de acento;
-  - los **pasos** con sangría, con el **dígito que produce cada paso** en naranja (`rem 13`, `-> digit 8`, `+ 1`);
+  - los **pasos** con sangría, con el **dígito que produce cada paso** en naranja (`resto 13`, `-> dígito 8`, `+ 1`);
   - los **resultados** en verde, y el resultado final destacado.
 
   Al hacer clic en una línea queda marcada, para seguir el cálculo con más facilidad.
@@ -36,7 +36,7 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
   - El resultado aparece en la propia tarjeta, con botón para copiarlo.
   - Botón ⇄ para intercambiar las bases y reutilizar el resultado como nueva entrada.
   - Modo claro y oscuro, que se cambian con el botón de luna/sol del encabezado.
-- **Idiomas**: español, inglés, portugués y chino.
+- **Idiomas**: español, inglés, portugués y chino. También la traza y los mensajes de error se muestran en el idioma elegido; al cambiarlo, la traza visible se reescribe sin perder el paso en el que estabas.
 
 La configuración, la sesión y el historial se guardan en `~/.conversor.properties`.
 
@@ -71,7 +71,8 @@ src/main/java/com/example/conversor/
 │   ├── Converter.java
 │   ├── Bases.java        Dígitos, validación y descripción de cada base
 │   ├── Rational.java     Fracción exacta para la parte fraccionaria
-│   └── Trace.java
+│   ├── Trace.java        Pasos del cálculo, cada uno con su tipo y sus valores
+│   └── TraceKey.java     Tipos de línea de la traza y su texto en inglés
 ├── config/Config.java    Preferencias, sesión e historial guardados
 ├── history/              Historial de conversiones y operaciones
 ├── i18n/                 Idiomas y textos traducidos
@@ -116,6 +117,7 @@ Para añadir o corregir un texto basta con editar los archivos `messages*.proper
 **Traza**
 - La leyenda al pie explica los colores: Etapa, Dígito obtenido y Resultado.
 - Haz clic en cualquier línea para marcarla mientras sigues el cálculo.
+- La traza está en el idioma de la interfaz. Si cambias de idioma, se reescribe al momento, también a mitad del paso a paso.
 - **Copiar** copia la traza completa como texto plano al portapapeles y **Limpiar** la borra.
 - **Exportar** guarda la traza completa en un archivo de texto. Propone un nombre con la fecha (por ejemplo `traza-20261211-1344.txt`), añade `.txt` si escribes el nombre sin extensión y pregunta antes de reemplazar un archivo existente. El archivo empieza con el título de la aplicación y la fecha, seguido de todos los pasos, aunque se esté viendo paso a paso. La próxima vez se abre en la misma carpeta.
 
@@ -137,8 +139,8 @@ Con el selector **Velocidad** (0.5×, 1×, 2×, 4×) eliges cuánto tarda cada p
 
 - La parte fraccionaria del resultado tiene como máximo los dígitos indicados en **Máx. dígitos fraccionarios** (20 por defecto, de 1 a 50). El valor es el mismo en Conversión y Operaciones; si hay un resultado a la vista, se recalcula al cambiarlo.
 - Los números con parte fraccionaria se representan como fracciones exactas (numerador y denominador con `BigInteger`), así que no hay errores de redondeo internos.
-- Al convertir la parte fraccionaria se multiplica el resto por la base; si un resto se repite, los dígitos desde su primera aparición forman el periodo y se escriben entre paréntesis. La traza lo indica con `Remainder repeats: digits from position N repeat forever (period P)`.
-- Si la fracción no termina ni completa su periodo dentro del límite, se corta (no se redondea) y la traza lo indica con `Fraction truncated to N digits`. Ocurre con periodos muy largos, como el de 1/97 (96 dígitos).
+- Al convertir la parte fraccionaria se multiplica el resto por la base; si un resto se repite, los dígitos desde su primera aparición forman el periodo y se escriben entre paréntesis. La traza lo indica con una línea como «El resto se repite: los dígitos desde la posición N se repiten indefinidamente (periodo P)».
+- Si la fracción no termina ni completa su periodo dentro del límite, se corta (no se redondea) y la traza lo indica con «Fracción cortada a N dígitos». Ocurre con periodos muy largos, como el de 1/97 (96 dígitos).
 - En los campos, el periodo va al final de la parte fraccionaria y entre paréntesis: `0.(3)`, `-1.0(0011)`.
 - En la traza, los valores que no terminan se muestran con 15 cifras seguidas de "…" y su fracción exacta, por ejemplo `(= 1/6)`.
 

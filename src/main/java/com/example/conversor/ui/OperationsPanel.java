@@ -5,7 +5,6 @@ import com.example.conversor.core.Converter;
 import com.example.conversor.core.Trace;
 import com.example.conversor.history.History;
 import com.example.conversor.history.HistoryEntry;
-import com.example.conversor.i18n.Messages;
 import com.example.conversor.ui.components.BaseInputFilter;
 import com.example.conversor.ui.components.Card;
 import com.example.conversor.ui.components.FlatButton;
@@ -174,24 +173,22 @@ public class OperationsPanel extends Card {
             Integer bAVal = (Integer) baseAList.getSelectedItem();
             Integer bBVal = (Integer) baseBList.getSelectedItem();
             Integer bRVal = (Integer) resultBaseList.getSelectedItem();
-            if (bAVal == null || bBVal == null || bRVal == null) throw new IllegalArgumentException(Messages.get("error.selectBases"));
+            if (bAVal == null || bBVal == null || bRVal == null) throw new UserError("error.selectBases");
             int bA = bAVal;
             int bB = bBVal;
             int bR = bRVal;
             char op = opGroup.getSelection().getActionCommand().charAt(0);
             // Validate inputs according to base
-            if (!Bases.isValid(a, bA)) throw new IllegalArgumentException(Messages.get("error.invalidAForBase") + bA);
-            if (!Bases.isValid(b, bB)) throw new IllegalArgumentException(Messages.get("error.invalidBForBase") + bB);
+            if (!Bases.isValid(a, bA)) throw new UserError("error.invalidAForBase", bA);
+            if (!Bases.isValid(b, bB)) throw new UserError("error.invalidBForBase", bB);
             Trace steps = new Trace();
             String res = Converter.operate(a, bA, b, bB, op, bR, steps, fractionDigits.get());
-            steps.add("\n" + Messages.get("result") + res);
-            trace.show(steps.toString(), false);
+            trace.show(steps, "result", res);
             opResult.showResult(res, bR);
             if (record) history.add(HistoryEntry.operation(System.currentTimeMillis(), a, bA, op, b, bB, bR, res));
         } catch (Exception ex) {
-            String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
-            trace.show(Messages.get("error.prefix") + msg, true);
-            opResult.showError(msg);
+            trace.showError(UserError.messageOf(ex));
+            opResult.showError(UserError.messageOf(ex));
         }
     }
 }
