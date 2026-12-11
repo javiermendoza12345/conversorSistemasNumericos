@@ -12,18 +12,25 @@ import com.example.conversor.ui.support.Texts;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -34,7 +41,7 @@ import static com.example.conversor.ui.support.Themes.fg;
 import static com.example.conversor.ui.support.Themes.styleText;
 
 /**
- * Card with the trace viewer: copy/clear buttons, step-through controls and the color legend.
+ * Card with the trace viewer: copy/export/clear buttons, step-through controls and the color legend.
  */
 public class TracePanel extends Card {
     // Playback speeds and the delay between steps, in milliseconds
@@ -56,6 +63,8 @@ public class TracePanel extends Card {
     private final Timer playTimer = new Timer(NORMAL_DELAY, null);
     private final Map<String, SegmentButton> speedButtons = new LinkedHashMap<>();
     private String speed = DEFAULT_SPEED;
+    // Folder of the last export, offered again next time
+    private String exportDir;
 
     public TracePanel() {
         super(() -> CARD, () -> BORDER, 16);
@@ -87,11 +96,15 @@ public class TracePanel extends Card {
     public void show(String text, boolean error) { traceArea.show(text, error); }
 
     /** Adds the playback speed to the state saved on exit. */
-    public void saveState(Map<String, String> state) { state.put("trace.speed", speed); }
+    public void saveState(Map<String, String> state) {
+        state.put("trace.speed", speed);
+        if (exportDir != null) state.put("trace.exportDir", exportDir);
+    }
 
     public void restoreState(Map<String, String> state) {
         String saved = state.get("trace.speed");
         setSpeed(speedButtons.containsKey(saved) ? saved : DEFAULT_SPEED);
+        exportDir = state.get("trace.exportDir");
     }
 
     private void setSpeed(String value) {
@@ -107,25 +120,76 @@ public class TracePanel extends Card {
     private JComponent buildHeader() {
         FlatButton copyTraceBtn = FlatButton.secondary();
         Texts.bind(copyTraceBtn, "button.copy");
+        FlatButton exportTraceBtn = FlatButton.secondary();
+        Texts.bind(exportTraceBtn, "button.export");
+        Texts.bindTip(exportTraceBtn, "tip.export");
         FlatButton clearTraceBtn = FlatButton.secondary();
         Texts.bind(clearTraceBtn, "button.clear");
         copyTraceBtn.addActionListener(e -> copyToClipboard(traceArea.fullText()));
+        exportTraceBtn.addActionListener(e -> exportTrace(exportTraceBtn));
         clearTraceBtn.addActionListener(e -> traceArea.clear());
 
-        JPanel traceHeader = new JPanel(new BorderLayout());
-        traceHeader.setOpaque(false);
-        JPanel traceTitles = new JPanel(new GridLayout(2, 1, 0, 2));
-        traceTitles.setOpaque(false);
-        traceTitles.add(heading("trace.title"));
-        traceTitles.add(hint("trace.subtitle"));
         JPanel traceButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         traceButtons.setOpaque(false);
         traceButtons.add(copyTraceBtn);
+        traceButtons.add(exportTraceBtn);
         traceButtons.add(clearTraceBtn);
-        traceHeader.add(traceTitles, BorderLayout.CENTER);
-        traceHeader.add(traceButtons, BorderLayout.EAST);
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(heading("trace.title"), BorderLayout.CENTER);
+        titleRow.add(traceButtons, BorderLayout.EAST);
+        // The subtitle gets the full width so the buttons do not cut it in narrow windows
+        JLabel subtitle = hint("trace.subtitle");
+        subtitle.setBorder(new EmptyBorder(4, 0, 0, 0));
+        JPanel traceHeader = new JPanel(new BorderLayout());
+        traceHeader.setOpaque(false);
+        traceHeader.add(titleRow, BorderLayout.NORTH);
+        traceHeader.add(subtitle, BorderLayout.SOUTH);
         traceHeader.setBorder(new EmptyBorder(0, 0, 14, 0));
         return traceHeader;
+    }
+
+    // Saves the whole trace as a text file chosen by the user
+    private void exportTrace(FlatButton button) {
+        String trace = traceArea.fullText();
+        if (trace.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, Messages.get("export.empty"), Messages.get("export.title"),
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JFileChooser chooser = new JFileChooser(exportDir) {
+            @Override
+            public void approveSelection() {
+                // A name without extension is saved as .txt, so that is the file that may be overwritten
+                File target = TraceExport.withExtension(getSelectedFile().toPath()).toFile();
+                if (target.exists() && JOptionPane.showConfirmDialog(this,
+                        Messages.format("export.overwrite", target.getName()), Messages.get("export.title"),
+                        JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+                    return;
+                }
+                super.approveSelection();
+            }
+        };
+        chooser.setDialogTitle(Messages.get("export.title"));
+        chooser.setFileFilter(new FileNameExtensionFilter(Messages.get("export.filter"), "txt"));
+        chooser.setSelectedFile(new File(chooser.getCurrentDirectory(),
+                TraceExport.fileName(Messages.get("export.filePrefix"), LocalDateTime.now())));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        Path file = TraceExport.withExtension(chooser.getSelectedFile().toPath());
+        try {
+            TraceExport.write(file, TraceExport.document(Messages.get("title"), trace, LocalDateTime.now()));
+        } catch (IOException | RuntimeException ex) {
+            JOptionPane.showMessageDialog(this, Messages.format("export.failed", file, ex.getMessage()),
+                    Messages.get("export.title"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        Path dir = file.toAbsolutePath().getParent();
+        if (dir != null && Files.isDirectory(dir)) exportDir = dir.toString();
+        // Brief confirmation on the button itself
+        button.setText(Messages.get("export.done"));
+        Timer restore = new Timer(2000, e -> button.setText(Messages.get("button.export")));
+        restore.setRepeats(false);
+        restore.start();
     }
 
     // Color legend for the trace highlighting

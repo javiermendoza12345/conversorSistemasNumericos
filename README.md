@@ -26,10 +26,11 @@ Aplicación de escritorio en Java (Swing) para convertir números entre bases 2 
   - los **resultados** en verde, y el resultado final destacado.
 
   Al hacer clic en una línea queda marcada, para seguir el cálculo con más facilidad.
+- **Exportar la traza** a un archivo de texto (`.txt`, UTF-8) con el título, la fecha y todos los pasos.
 - **Modo paso a paso**: la traza puede revelarse línea por línea, manualmente o en reproducción automática a velocidad ajustable (0.5×, 1×, 2× o 4×), con un contador "Paso N de M".
-- **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal y un signo `-` opcional al inicio. Bajo cada campo se indica qué caracteres se permiten.
+- **Validación en tiempo real**: los campos solo aceptan los dígitos válidos para la base seleccionada, un único punto decimal, un signo `-` opcional al inicio y un periodo entre paréntesis al final de la parte fraccionaria. Bajo cada campo se indica qué caracteres se permiten.
 - **Historial** de las últimas 50 conversiones y operaciones, con su hora. Al hacer clic en una entrada se repite el cálculo.
-- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, el máximo de dígitos fraccionarios, la velocidad de reproducción, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
+- **Sesión guardada**: al cerrar la ventana se recuerdan la pestaña, los números, las bases, la operación, el máximo de dígitos fraccionarios, la velocidad de reproducción, la carpeta de la última exportación, el idioma y el tema. Al volver a abrir se restauran y, si había resultados, se recalculan.
 - **Interfaz moderna**:
   - Pestañas para Conversión, Operaciones e Historial, con la traza siempre visible a la derecha.
   - El resultado aparece en la propia tarjeta, con botón para copiarlo.
@@ -116,6 +117,7 @@ Para añadir o corregir un texto basta con editar los archivos `messages*.proper
 - La leyenda al pie explica los colores: Etapa, Dígito obtenido y Resultado.
 - Haz clic en cualquier línea para marcarla mientras sigues el cálculo.
 - **Copiar** copia la traza completa como texto plano al portapapeles y **Limpiar** la borra.
+- **Exportar** guarda la traza completa en un archivo de texto. Propone un nombre con la fecha (por ejemplo `traza-20261211-1344.txt`), añade `.txt` si escribes el nombre sin extensión y pregunta antes de reemplazar un archivo existente. El archivo empieza con el título de la aplicación y la fecha, seguido de todos los pasos, aunque se esté viendo paso a paso. La próxima vez se abre en la misma carpeta.
 
 **Paso a paso**
 
