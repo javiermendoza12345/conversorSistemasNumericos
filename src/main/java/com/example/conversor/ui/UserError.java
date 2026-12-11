@@ -1,5 +1,6 @@
 package com.example.conversor.ui;
 
+import com.example.conversor.core.CoreError;
 import com.example.conversor.i18n.Messages;
 
 import java.util.function.Supplier;
@@ -23,10 +24,18 @@ class UserError extends IllegalArgumentException {
             UserError e = (UserError) ex;
             return () -> Messages.get(e.key) + e.suffix;
         }
-        if (ex instanceof ArithmeticException && "Division by zero".equals(ex.getMessage())) {
-            return () -> Messages.get("error.divisionByZero");
+        if (ex instanceof CoreError) {
+            CoreError e = (CoreError) ex;
+            return () -> e.format(template(e));
         }
         String msg = ex.getMessage() == null ? ex.toString() : ex.getMessage();
         return () -> msg;
+    }
+
+    /** Template for a core error in the current language, falling back to English. */
+    static String template(CoreError e) {
+        String name = "error.core." + e.key().name();
+        String t = Messages.get(name);
+        return t.equals(name) ? e.key().english() : t;
     }
 }

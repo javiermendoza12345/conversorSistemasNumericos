@@ -75,8 +75,8 @@ class TraceLineTest {
             Messages.setLanguage(l);
             for (TraceKey key : TraceKey.values()) {
                 String template = TraceLine.template(key);
-                // The files use numbered arguments, so the core's English text means the key is missing
-                assertNotEquals(key.english(), template, l + " has no text for " + key);
+                String name = "trace." + key.name();
+                assertNotEquals(name, Messages.get(name), l + " has no text for " + key);
                 int count = key.english().split("%s", -1).length - 1;
                 Object[] args = new Object[count];
                 for (int i = 0; i < count; i++) args[i] = "<" + i + ">";

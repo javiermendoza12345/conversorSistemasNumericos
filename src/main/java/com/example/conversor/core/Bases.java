@@ -10,14 +10,14 @@ public final class Bases {
     private Bases() {}
 
     public static void check(int base) {
-        if (base < MIN || base > MAX) throw new IllegalArgumentException("Base must be between 2 and 36");
+        if (base < MIN || base > MAX) throw new CoreError.InvalidInput(ErrorKey.BASE_OUT_OF_RANGE, MIN, MAX);
     }
 
     public static int charToDigit(char c) {
         if (c >= '0' && c <= '9') return c - '0';
         if (c >= 'A' && c <= 'Z') return 10 + (c - 'A');
         if (c >= 'a' && c <= 'z') return 10 + (c - 'a');
-        throw new IllegalArgumentException("Invalid digit: " + c);
+        throw new CoreError.InvalidInput(ErrorKey.INVALID_DIGIT, c);
     }
 
     public static char digitToChar(int d) {

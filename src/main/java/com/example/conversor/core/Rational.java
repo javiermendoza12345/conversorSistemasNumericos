@@ -20,7 +20,7 @@ public final class Rational {
     }
 
     public static Rational of(BigInteger num, BigInteger den) {
-        if (den.signum() == 0) throw new ArithmeticException("Division by zero");
+        if (den.signum() == 0) throw new CoreError.Arithmetic(ErrorKey.DIVISION_BY_ZERO);
         if (den.signum() < 0) {
             num = num.negate();
             den = den.negate();
@@ -54,7 +54,7 @@ public final class Rational {
     public Rational multiply(Rational o) { return of(num.multiply(o.num), den.multiply(o.den)); }
 
     public Rational divide(Rational o) {
-        if (o.signum() == 0) throw new ArithmeticException("Division by zero");
+        if (o.signum() == 0) throw new CoreError.Arithmetic(ErrorKey.DIVISION_BY_ZERO);
         return of(num.multiply(o.den), den.multiply(o.num));
     }
 

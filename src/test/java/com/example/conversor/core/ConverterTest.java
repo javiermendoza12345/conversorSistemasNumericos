@@ -128,6 +128,20 @@ class ConverterTest {
     }
 
     @Test
+    void reportsErrorsWithAKeyAndTheirValues() {
+        CoreError digit = assertThrows(CoreError.InvalidInput.class, () -> convert("102", 2, 10));
+        assertEquals(ErrorKey.DIGIT_NOT_IN_BASE, digit.key());
+        assertEquals(List.of("2", "2"), digit.args());
+        assertEquals("Digit '2' not valid for base 2", ((Exception) digit).getMessage());
+        CoreError base = assertThrows(CoreError.InvalidInput.class, () -> convert("1", 10, 37));
+        assertEquals(ErrorKey.BASE_OUT_OF_RANGE, base.key());
+        assertEquals(List.of("2", "36"), base.args());
+        CoreError zero = assertThrows(CoreError.Arithmetic.class, () -> Converter.operate("1", 10, "0", 10, '/', 10, new Trace()));
+        assertEquals(ErrorKey.DIVISION_BY_ZERO, zero.key());
+        assertEquals("Division by zero", ((Exception) zero).getMessage());
+    }
+
+    @Test
     void rejectsUnknownOperator() {
         assertThrows(IllegalArgumentException.class, () -> Converter.operate("1", 10, "2", 10, '%', 10, new Trace()));
     }

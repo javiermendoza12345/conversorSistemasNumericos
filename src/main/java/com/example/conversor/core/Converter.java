@@ -21,14 +21,14 @@ public final class Converter {
         String s = value.trim();
         boolean negative = s.startsWith("-");
         if (negative) s = s.substring(1);
-        if (s.contains(".")) throw new IllegalArgumentException("Input contains fractional part; use parseRational instead");
+        if (s.contains(".")) throw new CoreError.InvalidInput(ErrorKey.FRACTION_NOT_EXPECTED);
         trace.add(TraceKey.PARSE, value, fromBase);
         BigInteger acc = BigInteger.ZERO;
         BigInteger b = BigInteger.valueOf(fromBase);
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             int d = Bases.charToDigit(c);
-            if (d >= fromBase) throw new IllegalArgumentException("Digit '" + c + "' not valid for base " + fromBase);
+            if (d >= fromBase) throw new CoreError.InvalidInput(ErrorKey.DIGIT_NOT_IN_BASE, c, fromBase);
             trace.add(TraceKey.DIGIT_STEP, acc, fromBase, d);
             acc = acc.multiply(b).add(BigInteger.valueOf(d));
         }
@@ -54,7 +54,7 @@ public final class Converter {
         int open = fracDigits.indexOf('(');
         if (open >= 0) {
             if (!fracDigits.endsWith(")") || fracDigits.length() - open < 3) {
-                throw new IllegalArgumentException("Repeating part must be written as (digits) at the end");
+                throw new CoreError.InvalidInput(ErrorKey.BAD_REPEATING_PART);
             }
             repDigits = fracDigits.substring(open + 1, fracDigits.length() - 1);
             fracDigits = fracDigits.substring(0, open);
@@ -93,7 +93,7 @@ public final class Converter {
 
     private static int digit(char c, int base) {
         int d = Bases.charToDigit(c);
-        if (d >= base) throw new IllegalArgumentException("Digit '" + c + "' not valid for base " + base);
+        if (d >= base) throw new CoreError.InvalidInput(ErrorKey.DIGIT_NOT_IN_BASE, c, base);
         return d;
     }
 
@@ -127,7 +127,7 @@ public final class Converter {
      */
     public static String toBase(Rational value, int toBase, Trace trace, int maxFracDigits, MathContext mc) {
         Bases.check(toBase);
-        if (maxFracDigits < 0) throw new IllegalArgumentException("Fraction digits must not be negative");
+        if (maxFracDigits < 0) throw new CoreError.InvalidInput(ErrorKey.NEGATIVE_FRACTION_DIGITS);
         if (value.isInteger()) trace.add(TraceKey.CONVERT, value.toDecimalString(mc), toBase);
         else trace.add(TraceKey.CONVERT_FRACTION, value.toDecimalString(mc), value, toBase);
         if (value.signum() == 0) { trace.add(TraceKey.RESULT, 0); return "0"; }
@@ -215,7 +215,7 @@ public final class Converter {
                     R = A.divide(B);
                     trace.add(TraceKey.FRACTION_DIVISION, A.toDecimalString(mc), B.toDecimalString(mc), R.toDecimalString(mc));
                     break;
-                default: throw new IllegalArgumentException("Unsupported op: " + op);
+                default: throw new CoreError.InvalidInput(ErrorKey.UNSUPPORTED_OPERATOR, op);
             }
             return toBase(R, resultBase, trace, maxFracDigits, mc);
         } else {
@@ -227,11 +227,11 @@ public final class Converter {
                 case '-': R = A.subtract(B); break;
                 case '*': R = A.multiply(B); break;
                 case '/':
-                    if (B.equals(BigInteger.ZERO)) throw new ArithmeticException("Division by zero");
+                    if (B.equals(BigInteger.ZERO)) throw new CoreError.Arithmetic(ErrorKey.DIVISION_BY_ZERO);
                     R = A.divide(B);
                     trace.add(TraceKey.INTEGER_DIVISION, A, B, R);
                     break;
-                default: throw new IllegalArgumentException("Unsupported op: " + op);
+                default: throw new CoreError.InvalidInput(ErrorKey.UNSUPPORTED_OPERATOR, op);
             }
             return toBase(R, resultBase, trace);
         }
