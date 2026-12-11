@@ -11,6 +11,7 @@ import javax.swing.text.Highlighter;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
+import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -148,6 +149,7 @@ public class TracePane extends JTextPane implements Themeable {
                 doc.insertString(start, i < limit ? line + "\n" : line, chars);
                 doc.setParagraphAttributes(start, line.length(), para, false);
                 if (kind == TraceLine.Kind.STEP) highlightDigit(doc, start, line, chars);
+                useFallbackFont(doc, start, line);
             }
         } catch (BadLocationException ignore) {}
         updating = true;
@@ -177,6 +179,27 @@ public class TracePane extends JTextPane implements Themeable {
         StyleConstants.setBold(d, true);
         StyleConstants.setForeground(d, DIGIT);
         doc.setCharacterAttributes(start + span[0], span[1] - span[0], d, false);
+    }
+
+    /**
+     * Shows the characters the code font lacks (e.g. the Chinese "最终") in the interface font. The code
+     * font is a physical font without fallback, while the logical sans-serif font covers those scripts.
+     */
+    private void useFallbackFont(StyledDocument doc, int start, String line) {
+        SimpleAttributeSet fallback = new SimpleAttributeSet();
+        StyleConstants.setFontFamily(fallback, Font.SANS_SERIF);
+        int i = 0;
+        while (i < line.length()) {
+            int from = getFont().canDisplayUpTo(line.substring(i));
+            if (from < 0) return;
+            from += i;
+            int to = from;
+            while (to < line.length() && !getFont().canDisplay(line.codePointAt(to))) {
+                to += Character.charCount(line.codePointAt(to));
+            }
+            doc.setCharacterAttributes(start + from, to - from, fallback, false);
+            i = to;
+        }
     }
 
     private void markCaretLine() {

@@ -194,12 +194,16 @@ public class TracePanel extends Card {
 
     // Color legend for the trace highlighting
     private JComponent buildLegend() {
-        JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        // Wraps to the width of this card, which is already up to date while the window resizes
+        JPanel legend = new JPanel(new LegendLayout(() -> getWidth() - getInsets().left - getInsets().right));
         legend.setOpaque(false);
         legend.setBorder(new EmptyBorder(10, 0, 0, 0));
         legend.add(legendItem("legend.section", () -> ACCENT_TEXT));
         legend.add(legendItem("legend.digit", () -> DIGIT));
         legend.add(legendItem("legend.result", () -> SUCCESS));
+        JLabel separator = fg(new JLabel("·"), () -> MUTED);
+        separator.setFont(Fonts.ui(Font.PLAIN, 12));
+        legend.add(separator);
         legend.add(hint("legend.click"));
         return legend;
     }
