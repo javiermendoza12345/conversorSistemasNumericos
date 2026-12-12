@@ -10,10 +10,22 @@ public final class Fonts {
 
     private Fonts() {}
 
+    /**
+     * {@return the font for interface text}
+     *
+     * @param style {@link Font#PLAIN}, {@link Font#BOLD}...
+     * @param size  size in points, rounded
+     */
     public static Font ui(int style, float size) {
         return new Font(Font.SANS_SERIF, style, Math.round(size));
     }
 
+    /**
+     * {@return the font for numbers and the trace: Consolas when installed, otherwise the logical monospaced font}
+     *
+     * @param style {@link Font#PLAIN}, {@link Font#BOLD}...
+     * @param size  size in points, rounded
+     */
     public static Font code(int style, float size) {
         if (hasConsolas == null) {
             hasConsolas = Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()).contains("Consolas");

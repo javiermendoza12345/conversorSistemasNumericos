@@ -14,6 +14,9 @@ import static com.example.conversor.ui.support.Palette.PRIMARY;
 
 /** Rounded text-field border that highlights on focus. */
 public class RoundBorder extends AbstractBorder {
+    /** Creates the border. */
+    public RoundBorder() {}
+
     @Override
     public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
         Graphics2D g2 = (Graphics2D) g.create();

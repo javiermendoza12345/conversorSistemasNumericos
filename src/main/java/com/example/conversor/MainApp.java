@@ -10,6 +10,11 @@ import javax.swing.SwingUtilities;
 public final class MainApp {
     private MainApp() {}
 
+    /**
+     * Opens the main window on the event dispatch thread.
+     *
+     * @param args ignored
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(MainWindow::open);
     }

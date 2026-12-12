@@ -68,6 +68,7 @@ public class TracePanel extends Card {
     // Folder of the last export, offered again next time
     private String exportDir;
 
+    /** Creates the panel with an empty trace. */
     public TracePanel() {
         super(() -> CARD, () -> BORDER, 16);
         setLayout(new BorderLayout());
@@ -96,22 +97,41 @@ public class TracePanel extends Card {
         add(footer, BorderLayout.SOUTH);
     }
 
-    /** Shows a new trace in full, followed by the final line (label key and result). */
+    /**
+     * Shows a new trace in full, followed by the final line (label key and result).
+     *
+     * @param trace    the steps of the calculation
+     * @param finalKey key of the label before the result, e.g. "final"
+     * @param result   the result, appended to the label
+     */
     public void show(Trace trace, String finalKey, String result) {
         traceArea.show(() -> TraceLine.render(trace, Messages.get(finalKey) + result));
     }
 
-    /** Shows an error instead of a trace. */
+    /**
+     * Shows an error instead of a trace.
+     *
+     * @param message gives the message in the current language
+     */
     public void showError(Supplier<String> message) {
         traceArea.show(() -> TraceLine.error(Messages.get("error.prefix") + message.get()));
     }
 
-    /** Adds the playback speed to the state saved on exit. */
+    /**
+     * Adds the playback speed and the folder of the last export to the state saved on exit.
+     *
+     * @param state the values to save, keyed by setting
+     */
     public void saveState(Map<String, String> state) {
         state.put("trace.speed", speed);
         if (exportDir != null) state.put("trace.exportDir", exportDir);
     }
 
+    /**
+     * Restores the playback speed and the export folder, ignoring unknown speeds.
+     *
+     * @param state the values read from the config
+     */
     public void restoreState(Map<String, String> state) {
         String saved = state.get("trace.speed");
         setSpeed(speedButtons.containsKey(saved) ? saved : DEFAULT_SPEED);

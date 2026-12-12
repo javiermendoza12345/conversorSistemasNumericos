@@ -14,6 +14,9 @@ import java.awt.geom.Line2D;
 
 /** Moon in light mode (switch to dark), sun in dark mode (switch to light). */
 public class ThemeIcon implements Icon {
+    /** Creates the icon, which picks the moon or the sun each time it is painted. */
+    public ThemeIcon() {}
+
     @Override
     public void paintIcon(Component c, Graphics g, int x, int y) {
         Graphics2D g2 = (Graphics2D) g.create();

@@ -20,6 +20,11 @@ class LegendLayout implements LayoutManager {
     // because the preferred height is asked before the new bounds are set.
     private final IntSupplier availableWidth;
 
+    /**
+     * Creates the layout.
+     *
+     * @param availableWidth gives the width the legend can use, from its up-to-date container
+     */
     LegendLayout(IntSupplier availableWidth) { this.availableWidth = availableWidth; }
 
     @Override

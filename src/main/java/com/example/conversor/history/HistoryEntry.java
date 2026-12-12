@@ -4,7 +4,13 @@ package com.example.conversor.history;
  * One successful conversion or operation, with what is needed to repeat it.
  */
 public final class HistoryEntry {
-    public enum Kind { CONVERSION, OPERATION }
+    /** What was calculated. */
+    public enum Kind {
+        /** A number converted from one base to another */
+        CONVERSION,
+        /** An operation between two numbers */
+        OPERATION
+    }
 
     private static final String SEP = "\t";
 
@@ -31,34 +37,68 @@ public final class HistoryEntry {
         this.result = result;
     }
 
+    /**
+     * A conversion.
+     *
+     * @param time   when it was done, in milliseconds since the epoch
+     * @param value  the number converted
+     * @param from   its base
+     * @param to     the target base
+     * @param result the number in the target base
+     * @return the entry
+     */
     public static HistoryEntry conversion(long time, String value, int from, int to, String result) {
         return new HistoryEntry(Kind.CONVERSION, time, value, from, ' ', "", 0, to, result);
     }
 
+    /**
+     * An operation.
+     *
+     * @param time       when it was done, in milliseconds since the epoch
+     * @param a          the first operand
+     * @param baseA      its base
+     * @param op         one of '+', '-', '*' and '/'
+     * @param b          the second operand
+     * @param baseB      its base
+     * @param resultBase the base of the result
+     * @param result     the result
+     * @return the entry
+     */
     public static HistoryEntry operation(long time, String a, int baseA, char op, String b, int baseB, int resultBase, String result) {
         return new HistoryEntry(Kind.OPERATION, time, a, baseA, op, b, baseB, resultBase, result);
     }
 
+    /** {@return what was calculated} */
     public Kind kind() { return kind; }
+    /** {@return when it was done, in milliseconds since the epoch} */
     public long time() { return time; }
-    /** Number converted, or operand A. */
+    /** {@return the number converted, or operand A} */
     public String a() { return a; }
-    /** Origin base, or base of A. */
+    /** {@return the origin base, or the base of A} */
     public int baseA() { return baseA; }
+    /** {@return the operator, or ' ' for a conversion} */
     public char op() { return op; }
+    /** {@return operand B, or "" for a conversion} */
     public String b() { return b; }
+    /** {@return the base of B, or 0 for a conversion} */
     public int baseB() { return baseB; }
-    /** Target base of the conversion or of the operation result. */
+    /** {@return the target base of the conversion or of the operation result} */
     public int resultBase() { return resultBase; }
+    /** {@return the result, in resultBase} */
     public String result() { return result; }
 
-    /** Same calculation, ignoring when it was done. */
+    /**
+     * Same calculation, ignoring when it was done.
+     *
+     * @param o the other entry
+     * @return whether both have the same inputs
+     */
     public boolean sameAs(HistoryEntry o) {
         return kind == o.kind && a.equals(o.a) && baseA == o.baseA && op == o.op && b.equals(o.b)
                 && baseB == o.baseB && resultBase == o.resultBase;
     }
 
-    /** Readable form, e.g. "101101.1 (2) → 2D.8 (16)" or "FF (16) + 17 (10) = 272 (10)". */
+    /** {@return a readable form, e.g. "101101.1 (2) → 2D.8 (16)" or "FF (16) + 17 (10) = 272 (10)"} */
     public String describe() {
         if (kind == Kind.CONVERSION) {
             return a + " (" + baseA + ") → " + result + " (" + resultBase + ")";
@@ -66,6 +106,11 @@ public final class HistoryEntry {
         return a + " (" + baseA + ") " + opSymbol(op) + " " + b + " (" + baseB + ") = " + result + " (" + resultBase + ")";
     }
 
+    /**
+     * {@return the symbol shown for an operator: + − × ÷}
+     *
+     * @param op one of '+', '-', '*' and '/'
+     */
     public static String opSymbol(char op) {
         switch (op) {
             case '-': return "−";
@@ -75,7 +120,7 @@ public final class HistoryEntry {
         }
     }
 
-    /** One line for the config file. */
+    /** {@return one line for the config file: the fields separated by tabs} */
     public String encode() {
         if (kind == Kind.CONVERSION) {
             return String.join(SEP, "C", String.valueOf(time), a, String.valueOf(baseA), String.valueOf(resultBase), result);
@@ -84,7 +129,12 @@ public final class HistoryEntry {
                 String.valueOf(baseB), String.valueOf(resultBase), result);
     }
 
-    /** The entry written by {@link #encode}, or null when the text is not a valid entry. */
+    /**
+     * The entry written by {@link #encode}, or null when the text is not a valid entry.
+     *
+     * @param s a line from the config file
+     * @return the entry, or null
+     */
     public static HistoryEntry decode(String s) {
         if (s == null) return null;
         String[] f = s.split(SEP, -1);

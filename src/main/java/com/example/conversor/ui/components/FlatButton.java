@@ -26,6 +26,7 @@ public class FlatButton extends JButton {
     private final Supplier<Color> line;
     private boolean hover;
 
+    /** {@return a button for the main action of a card, filled with the primary color} */
     public static FlatButton primary() {
         FlatButton b = new FlatButton(() -> PRIMARY, () -> PRIMARY_HOVER, null, () -> ON_PRIMARY);
         b.setFont(Fonts.ui(Font.BOLD, 15));
@@ -33,6 +34,7 @@ public class FlatButton extends JButton {
         return b;
     }
 
+    /** {@return a smaller outlined button for secondary actions} */
     public static FlatButton secondary() {
         FlatButton b = new FlatButton(() -> CARD, () -> HOVER_SOFT, () -> BORDER, () -> TEXT);
         b.setFont(Fonts.ui(Font.PLAIN, 13));
@@ -40,7 +42,7 @@ public class FlatButton extends JButton {
         return b;
     }
 
-    // Translucent white button for the gradient header
+    /** {@return a translucent white button for the gradient header} */
     public static FlatButton onHeader() {
         FlatButton b = new FlatButton(() -> new Color(255, 255, 255, 36), () -> new Color(255, 255, 255, 64),
                 () -> new Color(255, 255, 255, 80), () -> ON_PRIMARY);
@@ -49,6 +51,14 @@ public class FlatButton extends JButton {
         return b;
     }
 
+    /**
+     * Creates a button with its own colors; the factories cover the usual cases.
+     *
+     * @param bg      reads the fill color
+     * @param bgHover reads the fill color under the mouse or while pressed
+     * @param line    reads the outline color, or null for no outline
+     * @param fg      reads the text color
+     */
     FlatButton(Supplier<Color> bg, Supplier<Color> bgHover, Supplier<Color> line, Supplier<Color> fg) {
         this.bg = bg;
         this.bgHover = bgHover;

@@ -9,6 +9,9 @@ import java.awt.Rectangle;
 
 /** Panel that follows the viewport width so cards never scroll horizontally. */
 public class ScrollablePanel extends JPanel implements Scrollable {
+    /** Creates the panel with a FlowLayout; callers usually set their own. */
+    public ScrollablePanel() {}
+
     @Override
     public Dimension getPreferredSize() {
         // With CardLayout, size to the visible tab only so a short tab does not scroll

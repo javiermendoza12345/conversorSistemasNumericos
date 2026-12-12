@@ -37,6 +37,11 @@ import static com.example.conversor.ui.support.Themes.styleText;
 public final class Widgets {
     private Widgets() {}
 
+    /**
+     * {@return a bold title label}
+     *
+     * @param key a key of messages.properties
+     */
     public static JLabel heading(String key) {
         JLabel l = fg(new JLabel(), () -> TEXT);
         Texts.bind(l, key);
@@ -44,6 +49,11 @@ public final class Widgets {
         return l;
     }
 
+    /**
+     * {@return a label for a field}
+     *
+     * @param key a key of messages.properties
+     */
     public static JLabel fieldLabel(String key) {
         JLabel l = fg(new JLabel(), () -> TEXT);
         Texts.bind(l, key);
@@ -51,6 +61,11 @@ public final class Widgets {
         return l;
     }
 
+    /**
+     * {@return a small muted label with help text}
+     *
+     * @param key a key of messages.properties
+     */
     public static JLabel hint(String key) {
         JLabel l = fg(new JLabel(), () -> MUTED);
         Texts.bind(l, key);
@@ -58,6 +73,12 @@ public final class Widgets {
         return l;
     }
 
+    /**
+     * {@return a hint with a colored dot, for the trace legend}
+     *
+     * @param key   a key of messages.properties
+     * @param color reads the dot color
+     */
     public static JLabel legendItem(String key, Supplier<Color> color) {
         JLabel l = hint(key);
         l.setIcon(new DotIcon(color));
@@ -65,7 +86,12 @@ public final class Widgets {
         return l;
     }
 
-    /** Secondary button showing only an icon, with a translated tooltip. */
+    /**
+     * {@return a secondary button showing only an icon, with a translated tooltip}
+     *
+     * @param icon   the icon
+     * @param tipKey a key of messages.properties for the tooltip
+     */
     public static FlatButton iconButton(Icon icon, String tipKey) {
         FlatButton b = FlatButton.secondary();
         b.setIcon(icon);
@@ -74,6 +100,7 @@ public final class Widgets {
         return b;
     }
 
+    /** {@return a rounded field with the monospaced font, for numbers} */
     public static JTextField numberField() {
         JTextField f = new RoundField();
         f.setFont(Fonts.code(Font.PLAIN, 17));
@@ -84,6 +111,11 @@ public final class Widgets {
         return f;
     }
 
+    /**
+     * {@return a selector of the bases 2..36, showing the name of the common ones (e.g. "16 (F) · Hexadecimal")}
+     *
+     * @param selectedBase the base selected at first
+     */
     public static JComboBox<Integer> baseCombo(int selectedBase) {
         Integer[] bases = new Integer[Bases.MAX - Bases.MIN + 1];
         for (int i = 0; i < bases.length; i++) bases[i] = i + Bases.MIN;
@@ -120,7 +152,11 @@ public final class Widgets {
         return combo;
     }
 
-    // Keeps a card at its natural height when CardLayout stretches the tab content
+    /**
+     * {@return a panel that keeps the card at its natural height when CardLayout stretches the tab content}
+     *
+     * @param card the card
+     */
     public static JPanel topAligned(JComponent card) {
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
@@ -128,7 +164,13 @@ public final class Widgets {
         return p;
     }
 
-    /** Runs the action when the key is pressed while the component has focus. */
+    /**
+     * Runs the action when the key is pressed while the component has focus.
+     *
+     * @param c      the component
+     * @param key    a {@link KeyStroke#getKeyStroke(String)} description, e.g. "SPACE"
+     * @param action what to run
+     */
     public static void bindKey(JComponent c, String key, Runnable action) {
         c.getInputMap().put(KeyStroke.getKeyStroke(key), key);
         c.getActionMap().put(key, new AbstractAction() {
@@ -136,6 +178,11 @@ public final class Widgets {
         });
     }
 
+    /**
+     * Copies text to the system clipboard; null or empty text is ignored.
+     *
+     * @param text the text
+     */
     public static void copyToClipboard(String text) {
         if (text == null || text.isEmpty()) return;
         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);

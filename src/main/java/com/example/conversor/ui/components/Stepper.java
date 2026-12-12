@@ -24,6 +24,13 @@ public class Stepper extends JPanel {
     private int value;
     private IntConsumer onChange = v -> {};
 
+    /**
+     * Creates the control.
+     *
+     * @param min   smallest value
+     * @param max   largest value
+     * @param value initial value, clamped to the range
+     */
     public Stepper(int min, int max, int value) {
         super(new BorderLayout(6, 0));
         this.min = min;
@@ -46,12 +53,21 @@ public class Stepper extends JPanel {
         setValue(value);
     }
 
-    /** Called with the new value when the user changes it. */
+    /**
+     * Called with the new value when the user changes it.
+     *
+     * @param onChange the listener; replaces the previous one
+     */
     public void setOnChange(IntConsumer onChange) { this.onChange = onChange; }
 
+    /** {@return the value shown} */
     public int getValue() { return value; }
 
-    /** Shows a value without notifying the change listener. */
+    /**
+     * Shows a value without notifying the change listener.
+     *
+     * @param v the value, clamped to the range
+     */
     public void setValue(int v) {
         value = Math.max(min, Math.min(max, v));
         valueLabel.setText(String.valueOf(value));
@@ -59,7 +75,11 @@ public class Stepper extends JPanel {
         plus.setEnabled(value < max);
     }
 
-    /** Tooltip for the whole control, including its buttons. */
+    /**
+     * Tooltip for the whole control, including its buttons.
+     *
+     * @param text the tooltip
+     */
     public void setTips(String text) {
         setToolTipText(text);
         minus.setToolTipText(text);

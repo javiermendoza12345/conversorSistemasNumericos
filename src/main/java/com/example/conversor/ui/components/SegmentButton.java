@@ -19,6 +19,11 @@ public class SegmentButton extends JToggleButton {
     // Tabs are drawn without outline when not selected
     private boolean outlined = true;
 
+    /**
+     * Creates the segment, outlined and unselected.
+     *
+     * @param text its label
+     */
     public SegmentButton(String text) {
         super(text);
         setFont(Fonts.ui(Font.BOLD, 18));
@@ -32,6 +37,11 @@ public class SegmentButton extends JToggleButton {
         addItemListener(e -> Themes.restyle(this));
     }
 
+    /**
+     * Chooses whether the segment shows an outline while not selected.
+     *
+     * @param outlined false for tabs and menu items
+     */
     public void setOutlined(boolean outlined) {
         this.outlined = outlined;
         repaint();

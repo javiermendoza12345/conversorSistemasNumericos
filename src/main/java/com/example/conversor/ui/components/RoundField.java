@@ -10,6 +10,7 @@ import java.awt.geom.RoundRectangle2D;
 
 /** Text field with a rounded background so its corners blend with the card. */
 public class RoundField extends JTextField {
+    /** Creates an empty field. */
     public RoundField() {
         setOpaque(false);
         // Repaint so the border reflects the focus state

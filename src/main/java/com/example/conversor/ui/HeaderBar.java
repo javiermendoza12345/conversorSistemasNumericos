@@ -42,6 +42,13 @@ class HeaderBar extends JPanel {
     private final FlatButton langBtn = FlatButton.onHeader();
     private final Runnable onLanguageChanged;
 
+    /**
+     * Creates the header.
+     *
+     * @param onLanguageChanged runs after a new language is chosen and saved
+     * @param onThemeChanged    runs after the theme is switched and saved
+     * @param onHelp            runs when the help button is pressed
+     */
     HeaderBar(Runnable onLanguageChanged, Runnable onThemeChanged, Runnable onHelp) {
         super(new BorderLayout());
         this.onLanguageChanged = onLanguageChanged;

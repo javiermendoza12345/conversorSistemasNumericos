@@ -23,21 +23,48 @@ public final class Texts {
 
     private Texts() {}
 
-    /** Text of a label or button. */
+    /**
+     * Text of a label or button.
+     *
+     * @param c   a label or button
+     * @param key a key of messages.properties
+     */
     public static void bind(JComponent c, String key) { c.putClientProperty(I18N, key); }
 
+    /**
+     * Tooltip of a component.
+     *
+     * @param c   any component
+     * @param key a key of messages.properties
+     */
     public static void bindTip(JComponent c, String key) { c.putClientProperty(I18N_TIP, key); }
 
-    /** Appends the digits allowed by the base selected in the combo to the bound text. */
+    /**
+     * Appends the digits allowed by the base selected in the combo to the bound text, and updates it
+     * whenever the selection changes.
+     *
+     * @param c     a label already bound with {@link #bind}
+     * @param combo the base selector
+     */
     public static void bindAllowedChars(JComponent c, JComboBox<Integer> combo) {
         c.putClientProperty(ALLOWED_FOR, combo);
         combo.addActionListener(e -> apply(c));
     }
 
-    /** Text built by code (e.g. with numbers in it), rebuilt by the given action. */
+    /**
+     * Text built by code (e.g. with numbers in it), rebuilt by the given action.
+     *
+     * @param c       the component that owns the text
+     * @param refresh rebuilds it in the current language
+     */
     public static void bindRefresh(JComponent c, Runnable refresh) { c.putClientProperty(I18N_REFRESH, refresh); }
 
-    // Walk the component tree and set texts/tooltips of components tagged with an i18n key
+    /**
+     * Walks the component tree and sets the texts and tooltips of every bound component in the
+     * current language.
+     *
+     * @param comp the root of the tree; null does nothing
+     */
     public static void apply(Component comp) {
         if (comp == null) return;
         if (comp instanceof JComponent) {

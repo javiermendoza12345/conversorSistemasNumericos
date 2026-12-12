@@ -20,7 +20,11 @@ import static com.example.conversor.ui.support.Palette.SCROLL_THUMB;
 public class ThemedScrollBarUI extends BasicScrollBarUI {
     private final Supplier<Color> track;
 
-    /** @param track color of the track, or null for a transparent track */
+    /**
+     * Creates the UI; install it with {@link javax.swing.JScrollBar#setUI}.
+     *
+     * @param track color of the track, or null for a transparent track
+     */
     public ThemedScrollBarUI(Supplier<Color> track) { this.track = track; }
 
     @Override

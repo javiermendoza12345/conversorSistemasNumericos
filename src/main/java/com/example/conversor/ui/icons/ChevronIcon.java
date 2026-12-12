@@ -14,6 +14,11 @@ import java.util.function.Supplier;
 public class ChevronIcon implements Icon {
     private final Supplier<Color> color;
 
+    /**
+     * Creates the icon.
+     *
+     * @param color reads its color, so it follows the theme
+     */
     public ChevronIcon(Supplier<Color> color) { this.color = color; }
 
     @Override

@@ -9,6 +9,9 @@ import java.awt.Insets;
 
 /** One-pixel border in the current palette's border color. */
 public class LineRoleBorder extends AbstractBorder {
+    /** Creates the border. */
+    public LineRoleBorder() {}
+
     @Override
     public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
         g.setColor(Palette.BORDER);

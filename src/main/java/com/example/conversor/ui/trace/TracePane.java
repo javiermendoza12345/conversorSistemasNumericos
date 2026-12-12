@@ -51,11 +51,18 @@ public class TracePane extends JTextPane implements Themeable {
         } catch (BadLocationException ignore) {}
     };
 
+    /** Creates an empty, read-only viewer. */
     public TracePane() {
         setEditable(false);
         addCaretListener(e -> { if (!updating) markCaretLine(); });
     }
 
+    /**
+     * Shows a new trace in full. The source is called again whenever the language changes, see
+     * {@link #relocalize()}.
+     *
+     * @param source builds the lines in the current language
+     */
     public void show(Supplier<List<TraceLine>> source) {
         this.source = source;
         lines = source.get();
@@ -69,6 +76,7 @@ public class TracePane extends JTextPane implements Themeable {
         onStepChange.run();
     }
 
+    /** Shows an empty trace. */
     public void clear() { show(Collections::emptyList); }
 
     /** Shows the same trace in the current language, at the same step. */
@@ -77,28 +85,41 @@ public class TracePane extends JTextPane implements Themeable {
         refresh();
     }
 
-    /** The whole trace, even while only some steps are visible. */
+    /** {@return the whole trace as plain text, even while only some steps are visible} */
     public String fullText() { return TraceLine.text(lines); }
 
+    /**
+     * Runs r whenever the visible step changes or a new trace is shown.
+     *
+     * @param r the listener; replaces the previous one
+     */
     public void setOnStepChange(Runnable r) { onStepChange = r; }
 
+    /** {@return the number of steps (non-blank lines), or 0 for an error, which cannot be stepped through} */
     public int stepCount() { return error ? 0 : stepLines.size(); }
 
+    /** {@return the index of the last visible step, or -1 when the whole trace is shown} */
     public int currentStep() { return current; }
 
+    /** {@return whether only some steps are visible} */
     public boolean isStepping() { return current >= 0; }
 
+    /** {@return whether the last step is the one shown while stepping} */
     public boolean atEnd() { return isStepping() && current == stepCount() - 1; }
 
+    /** Shows only the first step. */
     public void first() { if (stepCount() > 0) goTo(0); }
 
+    /** Reveals one more step, starting at the first when the whole trace is shown. */
     public void next() {
         if (!isStepping()) first();
         else if (!atEnd()) goTo(current + 1);
     }
 
+    /** Hides the last visible step, keeping at least the first one. */
     public void prev() { if (isStepping() && current > 0) goTo(current - 1); }
 
+    /** Shows the whole trace and leaves step-through mode. */
     public void showAll() {
         current = -1;
         refresh();

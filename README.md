@@ -72,7 +72,9 @@ src/main/java/com/example/conversor/
 │   ├── Bases.java        Dígitos, validación y descripción de cada base
 │   ├── Rational.java     Fracción exacta para la parte fraccionaria
 │   ├── Trace.java        Pasos del cálculo, cada uno con su tipo y sus valores
-│   └── TraceKey.java     Tipos de línea de la traza y su texto en inglés
+│   ├── TraceKey.java     Tipos de línea de la traza y su texto en inglés
+│   ├── CoreError.java    Errores del núcleo, con su clave y sus valores
+│   └── ErrorKey.java     Tipos de error y su texto en inglés
 ├── config/Config.java    Preferencias, sesión e historial guardados
 ├── history/              Historial de conversiones y operaciones
 ├── i18n/                 Idiomas y textos traducidos
@@ -89,6 +91,14 @@ src/test/java/            Tests JUnit 5
 ```
 
 Para añadir o corregir un texto basta con editar los archivos `messages*.properties`; `messages.properties` contiene el español.
+
+## Documentación técnica
+
+- [Arquitectura](docs/arquitectura.md): paquetes, flujo de un cálculo, traza traducible, errores, cambio de idioma y tema, y datos guardados.
+- [Algoritmos](docs/algoritmos.md): lectura y escritura en cada base, fracciones exactas, detección del periodo y operaciones.
+- [Desarrollo](docs/desarrollo.md): compilación, tests, Javadoc, convenciones y cómo añadir textos, idiomas, líneas de traza, errores o colores.
+
+El código está documentado con Javadoc (en inglés). Puedes generarlo con el comando de [Desarrollo](docs/desarrollo.md#javadoc).
 
 ## Guía de uso
 

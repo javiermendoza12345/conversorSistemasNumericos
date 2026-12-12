@@ -7,9 +7,53 @@ import java.awt.Color;
  * components read them when painting (or register a role with {@link Themes#fg}/{@link Themes#bg}).
  */
 public final class Palette {
-    public static Color BG, CARD, FIELD_BG, BORDER, PRIMARY, PRIMARY_HOVER, ACCENT_TEXT, PRIMARY_SOFT, PRIMARY_LINE,
-            HOVER_SOFT, TEXT, MUTED, ERROR_FG, ERROR_SOFT, ERROR_LINE, TRACE_BG, SCROLL_THUMB,
-            HEADER_FROM, HEADER_TO, HEADER_SUB, SUCCESS, SUCCESS_SOFT, DIGIT;
+    /** Window background behind the cards. */
+    public static Color BG;
+    /** Cards, dialogs and popups. */
+    public static Color CARD;
+    /** Text fields and combo boxes. */
+    public static Color FIELD_BG;
+    /** Card and field outlines. */
+    public static Color BORDER;
+    /** Main buttons, selected segments, focus and caret. */
+    public static Color PRIMARY;
+    /** Main buttons under the mouse. */
+    public static Color PRIMARY_HOVER;
+    /** Accent text: results, captions and trace stages. */
+    public static Color ACCENT_TEXT;
+    /** Background of the result box. */
+    public static Color PRIMARY_SOFT;
+    /** Outline of the result box and text selection. */
+    public static Color PRIMARY_LINE;
+    /** Secondary buttons and rows under the mouse, and disabled buttons. */
+    public static Color HOVER_SOFT;
+    /** Normal text. */
+    public static Color TEXT;
+    /** Hints, captions and disabled icons. */
+    public static Color MUTED;
+    /** Error text. */
+    public static Color ERROR_FG;
+    /** Background of the result box showing an error. */
+    public static Color ERROR_SOFT;
+    /** Outline of the result box showing an error. */
+    public static Color ERROR_LINE;
+    /** Background of the trace. */
+    public static Color TRACE_BG;
+    /** Scroll bar thumbs. */
+    public static Color SCROLL_THUMB;
+    /** Left end of the header gradient. */
+    public static Color HEADER_FROM;
+    /** Right end of the header gradient. */
+    public static Color HEADER_TO;
+    /** Header subtitle. */
+    public static Color HEADER_SUB;
+    /** Trace results. */
+    public static Color SUCCESS;
+    /** Background of the final result in the trace. */
+    public static Color SUCCESS_SOFT;
+    /** Digit produced by each trace step. */
+    public static Color DIGIT;
+    /** Text on the primary color and the header, in both themes. */
     public static final Color ON_PRIMARY = Color.WHITE;
 
     private static boolean dark;
@@ -20,8 +64,14 @@ public final class Palette {
 
     private Palette() {}
 
+    /** {@return whether the dark theme is loaded} */
     public static boolean isDark() { return dark; }
 
+    /**
+     * Sets every color for a theme; components pick them up when repainted or restyled.
+     *
+     * @param darkMode true for the dark theme, false for the light one
+     */
     static void load(boolean darkMode) {
         dark = darkMode;
         if (dark) {

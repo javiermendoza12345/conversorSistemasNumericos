@@ -15,6 +15,13 @@ public class Card extends JPanel {
     private Supplier<Color> line;
     private final int arc;
 
+    /**
+     * Creates the panel.
+     *
+     * @param fill reads the fill color, so it follows the theme
+     * @param line reads the outline color, or null for no outline
+     * @param arc  diameter of the rounded corners, in pixels
+     */
     public Card(Supplier<Color> fill, Supplier<Color> line, int arc) {
         this.fill = fill;
         this.line = line;
@@ -22,6 +29,12 @@ public class Card extends JPanel {
         setOpaque(false);
     }
 
+    /**
+     * Changes the colors, e.g. to show an error.
+     *
+     * @param fill reads the fill color
+     * @param line reads the outline color, or null for no outline
+     */
     public void setColors(Supplier<Color> fill, Supplier<Color> line) {
         this.fill = fill;
         this.line = line;

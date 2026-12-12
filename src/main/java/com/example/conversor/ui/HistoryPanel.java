@@ -38,6 +38,12 @@ class HistoryPanel extends Card {
     private final JLabel emptyLabel = hint("hist.empty");
     private final FlatButton clearBtn = FlatButton.secondary();
 
+    /**
+     * Creates the tab, which rebuilds its list whenever the history changes.
+     *
+     * @param history  the entries to list
+     * @param onSelect receives the entry the user clicks
+     */
     HistoryPanel(History history, Consumer<HistoryEntry> onSelect) {
         super(() -> CARD, () -> BORDER, 16);
         this.history = history;

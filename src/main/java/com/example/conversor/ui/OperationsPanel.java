@@ -44,6 +44,13 @@ public class OperationsPanel extends Card {
     private final History history;
     private final FractionDigits fractionDigits;
 
+    /**
+     * Creates the tab.
+     *
+     * @param trace          where each operation shows its steps
+     * @param history        receives each operation done from this tab
+     * @param fractionDigits the digit limit shared with the Conversion tab
+     */
     public OperationsPanel(TracePanel trace, History history, FractionDigits fractionDigits) {
         super(() -> CARD, () -> BORDER, 16);
         this.trace = trace;
@@ -104,9 +111,14 @@ public class OperationsPanel extends Card {
         });
     }
 
+    /** Moves the keyboard focus to the first number field. */
     public void focusInput() { aField.requestFocusInWindow(); }
 
-    /** Adds the inputs, bases and operator (and whether a result is shown) to the state saved on exit. */
+    /**
+     * Adds the inputs, bases and operator (and whether a result is shown) to the state saved on exit.
+     *
+     * @param state the values to save, keyed by setting
+     */
     public void saveState(Map<String, String> state) {
         state.put("op.a", aField.getText());
         state.put("op.baseA", String.valueOf(baseAList.getSelectedItem()));
@@ -117,7 +129,12 @@ public class OperationsPanel extends Card {
         state.put("op.computed", String.valueOf(opResult.lastResult() != null));
     }
 
-    /** Restores the saved inputs; returns whether a result was shown, so it can be recalculated. */
+    /**
+     * Restores the saved inputs; returns whether a result was shown, so it can be recalculated.
+     *
+     * @param state the values read from the config
+     * @return whether a result was shown when the state was saved
+     */
     public boolean restoreState(Map<String, String> state) {
         ConversionPanel.selectBase(baseAList, state.get("op.baseA"));
         ConversionPanel.selectBase(baseBList, state.get("op.baseB"));
@@ -129,7 +146,11 @@ public class OperationsPanel extends Card {
         return "true".equals(state.get("op.computed"));
     }
 
-    /** Fills in an operation from the history and runs it again. */
+    /**
+     * Fills in an operation from the history and runs it again.
+     *
+     * @param e an operation entry
+     */
     public void load(HistoryEntry e) {
         aField.setText("");
         bField.setText("");

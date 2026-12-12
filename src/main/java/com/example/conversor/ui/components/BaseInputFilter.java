@@ -19,6 +19,12 @@ public class BaseInputFilter extends DocumentFilter {
 
     private BaseInputFilter(JComboBox<Integer> baseList) { this.baseList = baseList; }
 
+    /**
+     * Filters a field from now on. Text already in it is not checked.
+     *
+     * @param field    the number field
+     * @param baseList the selector of the base its digits must belong to
+     */
     public static void install(JTextComponent field, JComboBox<Integer> baseList) {
         ((AbstractDocument) field.getDocument()).setDocumentFilter(new BaseInputFilter(baseList));
     }

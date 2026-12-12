@@ -21,6 +21,9 @@ import static com.example.conversor.ui.support.Palette.MUTED;
 
 /** Combo box UI that follows the palette (the Windows look ignores custom colors). */
 public class ThemedComboUI extends BasicComboBoxUI {
+    /** Creates the UI; install it with {@link javax.swing.JComboBox#setUI}. */
+    public ThemedComboUI() {}
+
     @Override
     protected JButton createArrowButton() {
         JButton b = new JButton(new ChevronIcon(() -> MUTED));

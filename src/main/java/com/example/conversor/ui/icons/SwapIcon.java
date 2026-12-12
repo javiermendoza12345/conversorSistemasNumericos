@@ -12,6 +12,9 @@ import java.awt.geom.Path2D;
 
 /** Two opposite arrows, drawn so it does not depend on font glyph coverage. */
 public class SwapIcon implements Icon {
+    /** Creates the icon, painted in the theme's text color. */
+    public SwapIcon() {}
+
     @Override
     public void paintIcon(Component c, Graphics g, int x, int y) {
         Graphics2D g2 = (Graphics2D) g.create();

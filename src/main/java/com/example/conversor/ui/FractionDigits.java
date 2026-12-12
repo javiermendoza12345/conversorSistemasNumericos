@@ -17,15 +17,25 @@ import java.util.List;
  * Listeners run whenever the value changes.
  */
 class FractionDigits {
+    /** Smallest limit offered. */
     static final int MIN = 1;
-    // Longer non-periodic tails would not fit in the result box
+    /** Largest limit offered: longer non-periodic tails would not fit in the result box. */
     static final int MAX = 50;
 
     private int value = Converter.DEFAULT_FRACTION_DIGITS;
     private final List<Runnable> listeners = new ArrayList<>();
 
+    /** Starts at {@link Converter#DEFAULT_FRACTION_DIGITS}. */
+    FractionDigits() {}
+
+    /** {@return the current limit} */
     int get() { return value; }
 
+    /**
+     * Changes the limit, clamped to {@value #MIN}..{@value #MAX}, and runs the listeners if it changed.
+     *
+     * @param v the new limit
+     */
     void set(int v) {
         int clamped = Math.max(MIN, Math.min(MAX, v));
         if (clamped == value) return;
@@ -33,9 +43,14 @@ class FractionDigits {
         for (Runnable r : listeners) r.run();
     }
 
+    /**
+     * Runs r after every change.
+     *
+     * @param r the listener
+     */
     void addListener(Runnable r) { listeners.add(r); }
 
-    /** Labeled "− n +" row that edits this value and follows changes made from the other tab. */
+    /** {@return a labeled "− n +" row that edits this value and follows changes made from the other tab} */
     JComponent createControl() {
         Stepper stepper = new Stepper(MIN, MAX, value);
         stepper.setOnChange(this::set);

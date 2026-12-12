@@ -122,6 +122,16 @@ class ConverterTest {
     }
 
     @Test
+    void tracesAnIntegerResultOnce() {
+        Trace trace = new Trace();
+        assertEquals("85", Converter.operate("FF", 16, "11", 2, '/', 10, trace));
+        assertEquals(1, trace.steps().stream().filter(s -> s.startsWith("Converting decimal 85 ")).count());
+        Trace negative = new Trace();
+        assertEquals("-11", Converter.operate("-1.5", 10, "2", 10, '*', 2, negative));
+        assertEquals(1, negative.steps().stream().filter(s -> s.startsWith("Converting")).count());
+    }
+
+    @Test
     void failsOnDivisionByZero() {
         assertThrows(ArithmeticException.class, () -> Converter.operate("1", 10, "0", 10, '/', 10, new Trace()));
         assertThrows(ArithmeticException.class, () -> Converter.operate("1.5", 10, "0", 10, '/', 10, new Trace()));

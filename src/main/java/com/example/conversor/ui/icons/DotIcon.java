@@ -13,6 +13,11 @@ import java.util.function.Supplier;
 public class DotIcon implements Icon {
     private final Supplier<Color> color;
 
+    /**
+     * Creates the icon.
+     *
+     * @param color reads its color, so it follows the theme
+     */
     public DotIcon(Supplier<Color> color) { this.color = color; }
 
     @Override

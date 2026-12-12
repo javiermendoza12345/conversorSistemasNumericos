@@ -27,6 +27,11 @@ import static com.example.conversor.ui.support.Themes.styleText;
 final class HelpDialog {
     private HelpDialog() {}
 
+    /**
+     * Shows the guide in the current language and waits until it is closed.
+     *
+     * @param frame the window it belongs to
+     */
     static void show(JFrame frame) {
         JDialog dialog = new JDialog(frame, Messages.get("help.title"), true);
         JTextArea ta = new JTextArea(Messages.get("help.text"));

@@ -13,6 +13,12 @@ import static com.example.conversor.ui.support.Themes.fg;
 
 /** Clickable list row with a main text on the left and a muted detail on the right. */
 public class ListRow extends FlatButton {
+    /**
+     * Creates the row.
+     *
+     * @param text   main text, also shown as tooltip in case it is cut
+     * @param detail muted text on the right, such as a time
+     */
     public ListRow(String text, String detail) {
         super(() -> CARD, () -> HOVER_SOFT, () -> BORDER, () -> TEXT);
         setLayout(new BorderLayout(12, 0));

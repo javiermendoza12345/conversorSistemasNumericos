@@ -26,6 +26,7 @@ public class ResultBox extends Card {
     // Shown error, looked up again when the language changes
     private Supplier<String> error;
 
+    /** Creates an empty box. */
     public ResultBox() {
         super(() -> PRIMARY_SOFT, () -> PRIMARY_LINE, 12);
         setLayout(new BorderLayout(10, 2));
@@ -60,9 +61,10 @@ public class ResultBox extends Card {
         clear();
     }
 
-    /** The result shown, or null when the box is empty or shows an error. */
+    /** {@return the result shown, or null when the box is empty or shows an error} */
     public String lastResult() { return result; }
 
+    /** Empties the box, showing "—". */
     public void clear() {
         result = null;
         error = null;
@@ -74,6 +76,12 @@ public class ResultBox extends Card {
         copyBtn.setEnabled(false);
     }
 
+    /**
+     * Shows a result, which the copy button then copies.
+     *
+     * @param res  the number
+     * @param base its base, shown next to it
+     */
     public void showResult(String res, int base) {
         result = res;
         error = null;
@@ -86,8 +94,18 @@ public class ResultBox extends Card {
         copyBtn.setEnabled(true);
     }
 
+    /**
+     * Shows an error whose text does not change with the language.
+     *
+     * @param msg the message
+     */
     public void showError(String msg) { showError(() -> msg); }
 
+    /**
+     * Shows an error, looking its text up again when the language changes.
+     *
+     * @param message gives the message in the current language
+     */
     public void showError(Supplier<String> message) {
         result = null;
         error = message;

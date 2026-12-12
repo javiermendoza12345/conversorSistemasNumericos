@@ -11,12 +11,34 @@ import java.awt.geom.Path2D;
 
 /** Media-style icons for the step-through controls, drawn so they do not depend on font glyphs. */
 public class StepIcon implements Icon {
-    public enum Kind { FIRST, PREV, NEXT, PLAY, PAUSE }
+    /** Which control the icon stands for. */
+    public enum Kind {
+        /** ⏮ first step */
+        FIRST,
+        /** ◀ previous step */
+        PREV,
+        /** ▶ next step */
+        NEXT,
+        /** ▶ start playing */
+        PLAY,
+        /** ⏸ pause playing */
+        PAUSE
+    }
 
     private Kind kind;
 
+    /**
+     * Creates the icon.
+     *
+     * @param kind the control it stands for
+     */
     public StepIcon(Kind kind) { this.kind = kind; }
 
+    /**
+     * Changes the symbol, e.g. between play and pause; the button must be repainted.
+     *
+     * @param kind the control it stands for
+     */
     public void setKind(Kind kind) { this.kind = kind; }
 
     @Override
