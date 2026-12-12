@@ -40,13 +40,13 @@ Los tests de la interfaz no abren ventanas: prueban la lógica que hay detrás.
 Todas las clases, métodos y constantes están documentados, en inglés como el resto del código. Cada paquete tiene su `package-info.java`. Para generar la documentación HTML en `target/javadoc`:
 
 ```sh
-javadoc -package -encoding UTF-8 -charset UTF-8 -d target/javadoc \
+javadoc -package -encoding UTF-8 -charset UTF-8 -Xdoclint:all,-missing -d target/javadoc \
         -sourcepath src/main/java -subpackages com.example.conversor
 ```
 
-Abre `target/javadoc/index.html`. Hace falta un `javadoc` de JDK 16 o superior, porque los comentarios usan la etiqueta `{@return ...}`.
+Abre `target/javadoc/index.html`. Hace falta un `javadoc` de JDK 16 o superior, porque los comentarios usan la etiqueta `{@return ...}`. `mvn clean` borra la carpeta, así que hay que volver a generarla después.
 
-Para comprobar que no falta documentación, añade `-Xdoclint:all`. Los únicos avisos que quedan son de campos privados de componentes Swing: `javadoc` los pide porque esos componentes son serializables, pero la aplicación no los serializa nunca.
+`-Xdoclint:all,-missing` revisa que los comentarios estén bien escritos, pero no avisa de lo que no está documentado. Para comprobar que no falta documentación, cambia esa opción por `-Xdoclint:all`. Los únicos avisos que quedan son de campos privados de componentes Swing (unos 60): `javadoc` los pide porque esos componentes son serializables, pero la aplicación no los serializa nunca.
 
 ## Convenciones
 
